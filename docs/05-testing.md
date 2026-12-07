@@ -49,18 +49,20 @@ Target: **≥ 85%** on `webapp/` and `strategy_settings.py` (NFR-6). Measured (`
 | Module | Statements | Missed | Coverage |
 |---|---|---|---|
 | `report.py` | 38 | 1 | 97% |
-| `strategy_settings.py` | 124 | 8 | 94% |
-| `webapp/__init__.py` | 222 | 13 | 94% |
+| `strategy_settings.py` | 131 | 9 | 93% |
+| `webapp/__init__.py` | 227 | 13 | 94% |
 | `webapp/analytics.py` | 91 | 3 | 97% |
-| `webapp/charts.py` | 104 | 14 | 87% |
-| `webapp/data_source.py` | 140 | 20 | 86% |
-| `webapp/planner.py` | 87 | 1 | 99% |
-| `webapp/pricing.py` | 50 | 3 | 94% |
-| `webapp/simulator.py` | 114 | 7 | 94% |
-| **Total** | **970** | **70** | **93%** |
+| `webapp/charts.py` | 104 | 9 | 91% |
+| `webapp/data_source.py` | 140 | 19 | 86% |
+| `webapp/planner.py` | 94 | 1 | 99% |
+| `webapp/pricing.py` | 55 | 3 | 95% |
+| `webapp/simulator.py` | 120 | 4 | 97% |
+| **Total** | **1000** | **62** | **94%** |
+
+(Measured after the independent review fixes; before them it was 93% of 970 statements.)
 
 Most of the misses in `data_source.py` are the real Alpaca client construction, which tests deliberately never
-reach (§5.6). The suite has **491 tests** and runs in about 2.5 s.
+reach (§5.6). The suite has **502 tests** and runs in about 3 s.
 
 ## 5.3 Requirement coverage
 
@@ -83,7 +85,7 @@ reach (§5.6). The suite has **491 tests** and runs in about 2.5 s.
 All tests passing on the first run is a warning sign rather than a success: it can mean the tests are too weak to
 fail. So deliberately break the code and check whether the suite notices.
 
-Each mutation was applied to a fresh copy of the repository and the full suite run with `-x`. The script lives
+Re-run after the review fixes with the same result (14/14). Each mutation was applied to a fresh copy of the repository and the full suite run with `-x`. The script lives
 outside the repository; each row is one `str.replace` on one line.
 
 | # | Mutation | Caught? | First test to fail |

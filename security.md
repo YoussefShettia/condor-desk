@@ -23,7 +23,7 @@
 | Corrupt settings file breaks or misconfigures the bot | `apply_overrides` catches every error and applies nothing if any value is invalid | `test_settings.py::test_invalid_file_applies_nothing` |
 | XSS via journal text (the `reason` column) | Jinja autoescape; SVG builder escapes labels; CSP `default-src 'self'` with no inline script | `test_app.py::test_journal_escapes_html` |
 | Clickjacking | `X-Frame-Options: DENY`, `frame-ancestors 'none'` | `test_app.py::test_security_headers` |
-| DNS rebinding | `TRUSTED_HOSTS` allowlist: requests with any other `Host` get 400 | `test_review_fixes.py` |
+| DNS rebinding | `TRUSTED_HOSTS` allowlist (IPv4 and IPv6 loopback): requests with any other `Host` get 400 | `test_review_fixes.py::test_r12_*` |
 | Account data cached by the browser | `Cache-Control: no-store` on every response | `test_review_fixes.py` |
 | CSV formula injection when the journal is opened in a spreadsheet | `csv_safe()` prefixes any non-numeric cell starting with `= + - @ TAB CR` | `test_review_fixes.py` |
 | Crafted settings file crashes pages (huge numbers) | `OverflowError` treated as invalid input | `test_review_fixes.py` |
@@ -49,6 +49,12 @@
   aggressive custom entry window could overlap the exit time. The defaults are safe (entry 30–90, exit at 160).
 - **Settings take effect at bot start.** The dashboard shows *saved* rules, not necessarily the ones a running
   bot loaded.
+- **Settings do not sync to the VM.** Condor Desk runs on the owner's machine; the bot runs on the VM. A saved
+  `strategy_settings.json` reaches the bot only when copied there (`scp strategy_settings.json vm:condor-desk/`)
+  before a restart. Building an automatic sync was rejected in the independent review (finding 11): pushing files to
+  a production server from a web form is a new attack surface. The bot logs a warning if a copied file is invalid.
+- **Loopback only.** The Host allowlist accepts `127.0.0.1`, `localhost` and `[::1]` and nothing else; allowing LAN
+  hosts was rejected in the review (finding 12) because the app has no login.
 - **Per-process session key.** Without `CONDOR_DESK_SECRET` the key is random per process, which is fine for the
   single-process localhost server.
 - **No login.** The app is designed for one person on `localhost`. Exposing it on a network would need

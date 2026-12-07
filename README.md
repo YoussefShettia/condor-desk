@@ -23,8 +23,8 @@ No API keys are needed: the app is designed to start in **demo mode** with simul
 Alpaca *paper* account (read-only), put `ALPACA_API_KEY`, `ALPACA_SECRET_KEY` and `ALPACA_PAPER=true` in
 `.env` and run `CONDOR_DESK_MODE=live .venv/Scripts/python run_web.py`.
 
-> **Status:** all five pages work in demo mode; **491 automated tests pass** (93% coverage, 14/14 deliberate bugs
-> caught by mutation testing). `bot.py` is intentionally a documented stub here: the live bot is production code
+> **Status:** all five pages work in demo mode; **502 automated tests pass** (94% coverage, 14/14 deliberate bugs
+> caught by mutation testing, 12 independent-review findings triaged). `bot.py` is intentionally a documented stub here: the live bot is production code
 > kept out of this UI project (see its docstring and `CLAUDE.md` rule 2).
 
 ---
@@ -82,9 +82,9 @@ JavaScript, no CDN, no build step.
 | Tool / model | Role in this project | Why this tool for this job |
 |---|---|---|
 | **Claude Code** (desktop app) running **Claude Opus** | Lead engineer: read the assignment and the existing bot, drafted the plan, requirements, architecture and UI design, wrote the code in iterations, wrote the tests, drove the browser for manual checks, drafted the docs | Long, multi-file work that must hold the whole codebase and spec in mind; it can run tests and the server, so it verifies instead of guessing |
-| **Claude Opus 5.5** in the Claude app (cloud workspace + access to the project folder on my PC) | Audited the scaffold against the assignment PDF and listed the gaps; then implemented every module, route and template, wrote and ran the 491 tests, coverage and mutation testing, took the app screenshots, and rewrote the implementation log from measured results | It could read the rubric and the real folder and run everything itself, so its report was "measured", not "should work" |
+| **Claude Opus 5.5** in the Claude app (cloud workspace + access to the project folder on my PC) | Audited the scaffold against the assignment PDF and listed the gaps; then implemented every module, route and template, wrote and ran the tests, coverage and mutation testing, took the app screenshots, and rewrote the implementation log from measured results | It could read the rubric and the real folder and run everything itself, so its report was "measured", not "should work" |
 | **Headless Chrome (Playwright)** | Screenshots of every page, the settings form submitted through the real UI, viewport width measured at 375 px | Checks what a user actually sees, with a number instead of an impression |
-| **Claude Sonnet** (or another model) as independent reviewer | Given the specs and code, none of the author model's reasoning, asked to find where the planner and simulator diverge from the bot, plus maths and security defects (prompt P2) | A second model with no stake in the code; cheaper and faster for a read-only audit |
+| **Claude Sonnet** as independent reviewer | In a separate chat with only the project zip and none of the author model's reasoning: found 12 defects (all reproduced), including a wrong live equity curve and two crashes; I accepted 8, partly accepted 3 and rejected one part with reasons (prompt P4, [`docs/06-ai-workflow.md`](docs/06-ai-workflow.md) §6.4) | A second model with no stake in the code; cheaper and faster for a read-only audit |
 | **`CLAUDE.md`** | Standing instructions loaded into every AI session: hard safety rules, conventions, workflow | Context engineering: rules written once instead of repeated in every prompt |
 | *Earlier Claude sessions* | Designed the original condor strategy and wrote `bot.py`, `config.py`, `STRATEGY.md` | Pre-existing work this project builds on |
 
@@ -200,7 +200,7 @@ bot.py, config.py, report.py   the trading bot (config.py reads strategy_setting
 strategy_settings.py           settings schema shared by bot and web app
 run_web.py                     starts Condor Desk on 127.0.0.1:5000
 webapp/                        Flask app: pricing, planner, simulator, analytics, charts, data_source, templates
-tests/                         pytest suite (491 tests; pytest.ini puts the repo root on the path)
+tests/                         pytest suite (502 tests; pytest.ini puts the repo root on the path)
 docs/                          SDLC documents
 deploy/                        Google Cloud deployment for the bot
 screenshots/                   app and prompt screenshots

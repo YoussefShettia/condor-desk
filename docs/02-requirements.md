@@ -53,7 +53,7 @@ IDs are referenced from tests (`tests/`) and the manual test script (`05-testing
 | FR-7 | The planner shall size the trade exactly like `bot.py`: `floor(equity × RISK_PCT% ÷ ((width − worst accepted credit) × 100))`, capped at `MAX_CONTRACTS`. | US-4 |
 | FR-8 | The planner shall report a skip reason when the time is outside the entry window, SPY has moved more than `MAX_MOVE_PCT`, the credit is below `MIN_CREDIT`, or the account is too small. The plan is still shown. | US-4 |
 | FR-9 | The system shall compute the break-even win rate as `(SL − 1) ÷ ((1 − TP) + (SL − 1))`. | US-6 |
-| FR-10 | The simulator shall apply the bot's rules day by day on simulated 5-minute SPY paths and price the condor with Black-Scholes at each step. | US-7 |
+| FR-10 | The simulator shall apply the bot's rules day by day on simulated 1-minute SPY paths (5-minute steps let prices jump past the stop and overstate losses; see `04-implementation-log.md`) and price the condor with Black-Scholes at each step. | US-7 |
 | FR-11 | The settings module shall validate type, range and cross-field rules, and shall be shared by the web app and `config.py`. | US-8, US-9 |
 | FR-12 | Live mode shall be read-only: account, positions, clock and SPY snapshot only. No order endpoints are called. | Safety |
 

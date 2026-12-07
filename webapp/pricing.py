@@ -80,22 +80,28 @@ def prob_above(spot: float, strike: float, vol: float, minutes: float) -> float:
 
 
 def strike_for_delta(kind: str, spot: float, target_delta: float, vol: float, minutes: float,
-                     band: int = 25) -> float:
+                     max_steps: int = 2000) -> float:
     """Search $1 strikes for the one whose |delta| is closest to ``target_delta``.
 
-    Only out-of-the-money strikes are searched (puts below the spot, calls above), up to ``band`` dollars away.
-    Ties go to the strike further from the spot, so a tie never shrinks the condor.
+    Only out-of-the-money strikes are searched (puts below the spot, calls above), walking outward from the spot
+    until |delta| has fallen below the target, so the search reaches far enough at any volatility. (A fixed ±25
+    band used to stop short: at 80% volatility the "10-delta" put came back with delta −0.19.) Put strikes never go
+    below $1. Ties go to the strike further from the spot, so a tie never shrinks the condor.
     """
     kind = kind.upper()
     base = int(spot)
-    if kind == "P":
-        candidates = [float(base - i) for i in range(0, band + 1)]
-    else:
-        candidates = [float(base + 1 + i) for i in range(0, band + 1)]
+    step = -1 if kind == "P" else 1
+    strike = float(base if kind == "P" else base + 1)
     best = None
     best_gap = None
-    for strike in candidates:  # ordered from nearest to farthest
-        gap = abs(abs(delta(kind, spot, strike, vol, minutes)) - target_delta)
+    for _ in range(max_steps):
+        if strike < 1:
+            break
+        size = abs(delta(kind, spot, strike, vol, minutes))
+        gap = abs(size - target_delta)
         if best_gap is None or gap <= best_gap + 1e-12:
             best, best_gap = strike, gap
-    return best
+        if size < target_delta:  # |delta| only shrinks further out, so nothing beyond can be closer
+            break
+        strike += step
+    return best if best is not None else 1.0

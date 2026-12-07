@@ -28,8 +28,9 @@
     {% else %}
       <p class="verdict down">&#10006; The bot would sit out.</p>
       <p class="reason">{{ plan.skip_reason }}</p>
-      <p class="muted">The plan below is what it would have built, shown so you can see why.</p>
+      {% if plan.legs %}<p class="muted">The plan below is what it would have built, shown so you can see why.</p>{% endif %}
     {% endif %}
+    {% for w in plan.warnings %}<p class="warning" role="status">{{ w }}</p>{% endfor %}
 
     <div class="table-wrap">
     <table class="data legs">

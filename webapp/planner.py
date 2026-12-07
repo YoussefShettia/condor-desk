@@ -58,6 +58,7 @@ class Plan:
     breakevens: tuple[float, float] = (0.0, 0.0)
     prob_inside: float = 0.0       # probability SPY finishes between the short strikes
     breakeven_win_rate: float = 0.0
+    warnings: list[str] = field(default_factory=list)
     worst_credit: float = 0.0
     risk_pct: float = 0.0
     move_pct: float = 0.0
@@ -70,8 +71,9 @@ def size(equity: float, risk_pct: float, worst_credit: float, width: float, max_
     ``floor(equity * risk_pct/100 / ((width - worst_credit) * 100))``, capped, and 0 when the budget doesn't
     cover even one contract.
 
-    Hand-checked case for the tests: ``size(102_000, 5, 0.40, 5, 50) == 10``.
-    Sizing from the best credit instead of the worst would give 11 — that is the mutation the tests pin.
+    Hand-checked case for the tests: ``size(102_000, 5, 0.30, 5, 50) == 10`` (5,100 / 470 = 10.85).
+    Sizing from a better credit of 0.40 instead would give 11 (5,100 / 460 = 11.09): that is the mutation the
+    tests pin. (An earlier version of this docstring wrongly said ``size(102_000, 5, 0.40, 5, 50) == 10``.)
 
     """
     per_contract = (width - worst_credit) * 100
@@ -147,6 +149,10 @@ def plan_condor(
     short_call = pricing.strike_for_delta("C", spot, s["SHORT_DELTA"], vol, minutes)
     long_put = short_put - width
     long_call = short_call + width
+    if long_put < 1:
+        reasons.append(f"SPY at ${spot:,.2f} is too low for ${width:g} wings: the long put would be below $1.")
+        return Plan(would_trade=False, skip_reason=" ".join(reasons), width=width, move_pct=move_pct,
+                    breakeven_win_rate=breakeven_win_rate(s["TAKE_PROFIT"], s["STOP_LOSS"]))
 
     def leg(action: str, kind: str, strike: float) -> Leg:
         return Leg(action, kind, strike,
@@ -177,8 +183,16 @@ def plan_condor(
     payoff = [(lo + (hi - lo) * i / points, 0.0) for i in range(points + 1)]
     payoff = [(x, payoff_at_expiry(legs, credit, x)) for x, _ in payoff]
 
+    warnings = []
+    if s["STOP_LOSS"] * credit >= width:
+        warnings.append(
+            f"The stop-loss level (${s['STOP_LOSS'] * credit:.2f}) is at or above the ${width:g} wing width, so it can "
+            "never trigger: the trade would be held to the end-of-day exit."
+        )
+
     return Plan(
         would_trade=not reasons,
+        warnings=warnings,
         skip_reason=" ".join(reasons) or None,
         legs=legs,
         credit=credit,

@@ -110,7 +110,7 @@ class DemoSource:
     def account(self) -> dict:
         total = sum(r["pnl"] for r in _demo_rows() if r["action"] == "close" and r["pnl"] is not None)
         equity = DEMO_START_EQUITY + total
-        return {"equity": equity, "buying_power": equity * 2, "number": "DEMO-0000", "start_equity": DEMO_START_EQUITY}
+        return {"equity": equity, "buying_power": equity * 2, "number": "DEMO-0000"}
 
     def position(self) -> dict | None:
         return None
@@ -189,8 +189,7 @@ class AlpacaSource:
     def account(self) -> dict:
         acct = self._call("account", "trading", "get_account")
         equity = float(acct.equity)
-        return {"equity": equity, "buying_power": float(acct.buying_power), "number": str(acct.account_number),
-                "start_equity": float(getattr(acct, "last_equity", equity) or equity)}
+        return {"equity": equity, "buying_power": float(acct.buying_power), "number": str(acct.account_number)}
 
     def position(self) -> dict | None:
         positions = self._call("positions", "trading", "get_all_positions")

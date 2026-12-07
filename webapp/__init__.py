@@ -76,7 +76,11 @@ def _register_filters(app: Flask) -> None:
 def _register_security(app: Flask) -> None:
     @app.before_request
     def _check_host():
-        host = request.host.split(":")[0]
+        host = request.host
+        if host.startswith("["):  # IPv6 literal: "[::1]:5000" -> "[::1]"
+            host = host[: host.find("]") + 1]
+        else:
+            host = host.split(":")[0]
         if host not in TRUSTED_HOSTS:
             abort(400)
 
@@ -176,8 +180,12 @@ def _register_routes(app: Flask) -> None:
         try:
             source = data_source.build(app.config)
             account = source.account()
-            summary = analytics.summary(source.journal(), start_equity=account.get("start_equity") or 100_000)
-            rows = sorted(source.journal(), key=lambda r: str(r.get("time") or ""), reverse=True)
+            journal_rows = source.journal()
+            # Anchor the curve so it ends at today's equity: start = equity - sum of closed P&L. (Using Alpaca's
+            # last_equity as the start added the whole journal on top of yesterday's equity: review finding 1.)
+            closed_pnl = analytics.summary(journal_rows, start_equity=0)["total_pnl"]
+            summary = analytics.summary(journal_rows, start_equity=account["equity"] - closed_pnl)
+            rows = sorted(journal_rows, key=lambda r: str(r.get("time") or ""), reverse=True)
             clock = source.clock()
             position = source.position()
         except data_source.SourceError as exc:

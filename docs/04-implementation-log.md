@@ -109,5 +109,10 @@ reasoning. The prompt is in `docs/06-ai-workflow.md` P2. Rules for handling its 
 2. Accept, partly accept, or reject with a written reason: the table is `06-ai-workflow.md` §6.4.
 3. Every accepted fix gets a regression test in `tests/test_review_fixes.py`.
 
-**TODO (owner):** run the review, paste the findings and your triage into §6.4, and commit the fixes as their own
-commit.
+**Result.** Claude Sonnet reported 12 findings; all 12 reproduced. 8 accepted, 3 partly accepted, and the LAN half
+of finding 12 rejected (full table: `06-ai-workflow.md` §6.4). The most serious: the live dashboard's equity curve
+was wrong by the whole journal's P&L, and two inputs the forms allow (SPY ≤ $25, 100% volatility) crashed the
+planner and simulator with a 500.
+
+After the fixes: **502 tests pass**, coverage **94%**, mutation testing still **14/14**, and the seeded simulator
+results quoted above are unchanged to the dollar (so the move-gate fix was structural, as the reviewer said).

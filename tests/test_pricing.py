@@ -83,10 +83,16 @@ def test_strike_for_delta_known_case():
 
 
 def test_strike_ties_go_outward(monkeypatch):
-    """With every delta equal, the farthest strike in the band wins, so a tie never shrinks the condor."""
-    monkeypatch.setattr(pricing, "delta", lambda kind, s, k, v, m: 0.1 if kind == "C" else -0.1)
-    assert pricing.strike_for_delta("P", 600, 0.10, 0.15, 330) == 600 - 25
-    assert pricing.strike_for_delta("C", 600, 0.10, 0.15, 330) == 601 + 25
+    """|delta| 0.12 at 596 and 0.08 at 595 are equally far from 0.10: the farther strike (595) must win."""
+    table = {600: 0.40, 599: 0.30, 598: 0.20, 597: 0.15, 596: 0.12, 595: 0.08, 594: 0.05}
+    monkeypatch.setattr(pricing, "delta", lambda kind, s, k, v, m: -table.get(int(k), 0.01))
+    assert pricing.strike_for_delta("P", 600, 0.10, 0.15, 330) == 595
+
+
+def test_search_reaches_far_strikes_at_high_volatility():
+    """No fixed band: at 80% volatility the chosen put is still close to 10-delta (it used to be -0.19)."""
+    k = pricing.strike_for_delta("P", 600, 0.10, 0.80, 390)
+    assert abs(abs(pricing.delta("P", 600, k, 0.80, 390)) - 0.10) < 0.01
 
 
 def test_t_years():

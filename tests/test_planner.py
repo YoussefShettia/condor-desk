@@ -4,7 +4,7 @@ Planned while the module was a scaffold, implemented once planner.py existed.
 
 Planned tests
 -------------
-* test_fr7_sizes_from_worst_accepted_credit   size(102_000, 5, 0.40, 5, 50) == 10 (best credit would give 11)
+* test_fr7_sizes_from_worst_accepted_credit   size(102_000, 5, 0.30, 5, 50) == 10; a 0.40 credit would give 11
 * test_fr7_respects_max_contracts             a huge equity still caps at MAX_CONTRACTS
 * test_fr7_zero_when_budget_too_small         equity too small returns 0, never a negative or fractional size
 * test_fr9_breakeven_win_rate                 (TP 0.5, SL 2.0) == 2/3; formula, not a hard-coded table

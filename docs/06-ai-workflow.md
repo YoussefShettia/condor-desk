@@ -27,7 +27,7 @@ what went wrong, and where AI output was questioned, corrected or rejected. Scre
 |---|---|---|
 | Planning, requirements, design | Opus (Claude Code) | Needs the whole assignment and the existing codebase in view at once |
 | Scaffold (iteration 0) | Opus (Claude Code) | Turned the specs into signatures, contracts and listed-but-skipped tests |
-| Audit against the rubric, implementation and tests (iterations 1–2) | Claude Opus 5.5 in the Claude app, with a cloud workspace and access to the project folder on the PC | Could read the PDF and the real folder, run the 491 tests, coverage, mutation testing and a browser itself, so it reported measured results instead of guesses |
+| Audit against the rubric, implementation and tests (iterations 1–2) | Claude Opus 5.5 in the Claude app, with a cloud workspace and access to the project folder on the PC | Could read the PDF and the real folder, run the tests, coverage, mutation testing and a browser itself, so it reported measured results instead of guesses |
 | Screenshots and layout checks | Headless Chrome (Playwright) driven by the same session | Real renders of every page; viewport width measured with `scrollWidth`, not judged by eye |
 | Independent review | Sonnet (sub-agent) | A different model with no stake in the code; cheaper for a read-only audit |
 | UI verification | Built-in browser | Checks what a user actually sees, not what the HTML implies |
@@ -97,9 +97,19 @@ independent review run, and every git commit (the AI is never a committer on the
 **Lesson:** asking "does this cover everything?" *before* "finish it" produced a gap list that became the work
 plan, so nothing was built that the rubric does not ask for.
 
-### P4+: Follow-up prompts
-> **TODO (owner): add your own** follow-up prompts here (and their screenshots), e.g. the independent review run,
-> any request to change the design, rerun tests, or fix a bug, with a line on why you asked and what changed.
+### P4: Independent review (owner → Claude Sonnet, new chat, project zip attached)
+> *Screenshots: `screenshots/prompts/06-sonnet-review-prompt.png`, `07-review-findings.png`*
+
+The P2 prompt, adapted because `bot.py` is a stub: Sonnet was told to check the planner and simulator against
+`config.py`, `STRATEGY.md` and the specs instead. It ran the 491 tests itself, then reported 12 findings, each
+reproduced numerically, under 700 words.
+
+### P5: Triage (owner → Claude Opus 5.5, same chat as P3)
+> *Screenshot: `screenshots/prompts/08-review-triage.png`*
+
+The owner pasted the findings back. Every one was reproduced with a script **before** any change (all 12
+reproduced), then accepted, partly accepted or rejected (§6.4). Each accepted fix got a regression test in
+`tests/test_review_fixes.py`, and mutation testing was re-run afterwards (14/14 still caught).
 
 ## 6.3 Where AI produced useful results
 
@@ -114,18 +124,26 @@ plan, so nothing was built that the rubric does not ask for.
 
 ## 6.4 Independent review: accepted and rejected findings
 
-Run the P2 prompt with a **different model** from the one that wrote the code (for example Claude Sonnet as a
-Claude Code sub-agent, or ChatGPT given the same files), screenshot the prompt and the reply, then reproduce each
-finding before acting on it.
+Reviewer: **Claude Sonnet**, in a separate chat with only the project zip, none of the author model's reasoning.
+Every finding was reproduced with a script before acting on it (`tests/test_review_fixes.py::test_r*` pins each fix).
 
-| # | Finding (reviewer model) | Reproduced? | Decision and reason |
+| # | Finding (Sonnet) | Reproduced? | Decision and reason |
 |---|---|---|---|
-| 1 | | | |
-| 2 | | | |
-| 3 | | | |
+| 1 | Live dashboard anchored the equity curve on Alpaca's `last_equity` and added the whole journal on top (curve ended at $102,700 instead of $101,500) | ✅ 102,700 | **Accepted.** Curve now starts at `equity − sum(closed P&L)`, so it always ends at today's equity. `test_r1_*` |
+| 2 | Simulator raised `ZeroDivisionError` once a high-volatility path pushed SPY near $25 (strikes ≤ 0) | ✅ crash at vol 100% | **Accepted.** Strike search never goes below $1; the planner skips with a reason if the long put would be below $1. `test_r2_*` |
+| 3 | `/planner?spot=10` returned 500 | ✅ crash | **Accepted** (same fix as 2). Spot range kept at 1+: the page now explains the skip instead of crashing. `test_r3_*` |
+| 4 | Strike search silently capped at ±$25: at 80% volatility the "10-delta" put was really −0.19 delta | ✅ 575P, δ −0.192 | **Accepted.** Search now walks outward until \|delta\| falls below the target (563P, δ −0.099). `test_r4_*` |
+| 5 | Stale sizing example in `planner.py` and `test_planner.py` docstrings | ✅ | **Accepted.** Docstrings corrected (this was the same AI mistake already logged in §6.5; two copies of it survived the first fix) |
+| 6 | FR-10 still says 5-minute paths; the code uses 1-minute | ✅ | **Accepted (docs).** FR-10 updated with the reason (5-minute steps overstate losses, `04-implementation-log.md`) |
+| 7 | Move gate checked only at minute 30, not on later entry attempts | ✅ structurally; no result changed | **Accepted.** Cheap and closer to a real bot; seeded results were identical before and after, confirming the reviewer's "structural only". `test_r7_*` |
+| 8 | A rejected settings file falls back to defaults silently | ✅ | **Accepted.** Every reason except "no file" is now logged as a warning with the failing fields. All-or-nothing loading (decision D6) kept. `test_r8_*` |
+| 9 | `config.py` defaults are never validated (e.g. `RISK_PCT = 50` would be used) | ✅ | **Partly accepted.** Rejected the runtime check: refusing or altering defaults would change how the live bot starts (`CLAUDE.md` rule 2), and the defaults are reviewed source code, not user input. Added a test so a bad default fails CI instead. `test_r9_*` |
+| 10 | A stop-loss level can sit above the wing width and never trigger (wing 1, delta 0.30, stop 2.0) | ✅ stop $1.01 > width $1.00 | **Partly accepted.** Rejected a settings rule: the credit depends on the market, so no static check can catch it, and loss is still capped by sizing. The planner now warns when the stop cannot trigger. `test_r10_*` |
+| 11 | Settings saved on the laptop never reach the bot on the VM (file is git-ignored, nothing syncs it) | ✅ by reading `deploy/` | **Partly accepted (docs only).** Rejected building a sync: pushing files to a production server from a web form is a new attack surface and out of scope. `security.md` now states it as a known limitation and how to copy the file. |
+| 12 | IPv6 Host `[::1]:5000` rejected; LAN hosts can never be allowed | ✅ 400 | **IPv6 part accepted** (host parsing fixed, `test_r12_ipv6_*`). **LAN part rejected:** the app has no login, so refusing non-loopback hosts is intended (`security.md`); `test_r12_lan_host_still_rejected` pins that decision. |
 
-**TODO (owner):** fill this in from the real review. Aim to include at least one *rejected* finding with a reason:
-showing that you can decline a plausible-looking AI suggestion is worth more than accepting all of them.
+**Also from the reviewer, kept as evidence:** it independently confirmed put-call parity to 1e-12 and delta
+against finite differences, so no pricing defects.
 
 ## 6.5 Where AI made mistakes, failed or misled
 
@@ -158,7 +176,11 @@ Every row below happened in this project and is backed by a file, a test or a sc
 - **Constrained up front:** order-placing code is banned from `webapp/` by `CLAUDE.md` *and* enforced by
   `tests/test_safety.py`, whose scanner is itself tested against a planted `submit_order` call.
 
-**TODO (owner):** add your own corrections and rejections, especially from the independent review.
+- **Rejected (from the review):** a runtime check on `config.py` defaults (finding 9), a static stop-vs-width
+  settings rule (finding 10), a laptop-to-VM settings sync (finding 11) and allowing LAN hosts (finding 12). Each
+  has its reason in §6.4; the rejected LAN behaviour is pinned by a test so it cannot change by accident.
+- **Caught my own wrong test during triage:** the first regression test for finding 3 assumed SPY at $10 would be
+  "too low"; it is not (the long put lands at $4). The test was corrected to check both cases.
 
 ## 6.7 Prompting strategies: what worked, what didn't
 
@@ -169,4 +191,28 @@ Every row below happened in this project and is backed by a file, a test or a sc
 | Asking for an audit against the rubric before asking for the work | Letting a log describe results before they existed |
 | Asking for what could *not* be verified (`05-testing.md` §5.6) | A one-line opening brief with no constraints (P1) |
 | Smoke-testing each layer from the command line before building on it | |
-| A different model for review, with priorities, an evidence format and a word limit (P2) | |
+| A different model for review, with priorities, an evidence format and a word limit (P2/P4): 12 real findings | |
+| Reproducing every review finding before touching code (P5) | |
+
+## 6.8 In hindsight: the prompt sequence I would use next time
+
+Written **after** the project, as a lesson. These prompts were *not* sent while building Condor Desk; the real
+prompts are P1–P5 above. They fix the two gaps this project exposed: no "prove it" rule (so the scaffold looked
+finished while the code was 34 stubs) and no audit against the rubric until the end.
+
+1. **Brief:** "Read the bot and the assignment PDF before doing anything. Propose a platform and why, list every
+   requirement as a checklist, and flag anything unclear. Don't write code yet."
+2. **Specs:** "Write the plan (scope, out of scope, constraints, risks, definition of done), requirements with
+   personas and numbered US-/FR- IDs, architecture.md, UI design and security.md. Hard rule: the app never places,
+   changes or cancels orders. Stop after the docs so I can review them."
+3. **Rules file:** "Create CLAUDE.md with rules every session must follow [...] and a test that enforces the
+   no-trading rule."
+4. **Build in layers:** "Implement in dependency order. After each layer, run it and show me real output before
+   moving on. Write each requirement's tests with the code and name them after the requirement."
+5. **Prove it:** "Don't tell me something works unless you ran it. Report the real test count, coverage and
+   failures, then run mutation testing and strengthen the tests until every planted bug is caught."
+6. **UI check:** "Screenshot every page; at 375 px measure scrollWidth against innerWidth; check the console."
+7. **Independent review (second model):** "Find real defects only, in priority order; file:line, reproducing
+   scenario, severity, fix; under 700 words." Then: "Reproduce each finding before changing anything."
+8. **Audit before submitting:** "Compare the repo against every requirement in the PDF: done, partly done or
+   missing, with evidence. Flag any doc that claims something the code doesn't do."

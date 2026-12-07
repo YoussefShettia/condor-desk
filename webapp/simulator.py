@@ -101,6 +101,13 @@ def simulate(
         else:
             while minute <= entry_to:
                 plan = planner.plan_condor(spot, prev_close, vol, SESSION_MINUTES - minute, equity, s)
+                if abs(plan.move_pct) > s["MAX_MOVE_PCT"]:
+                    # the gate is re-checked on every attempt, not only at the first minute of the window
+                    record.update(action="skip", reason=f"SPY has moved {plan.move_pct:+.2f}%", spy_entry=spot)
+                    break
+                if not plan.legs:
+                    record.update(action="skip", reason=plan.skip_reason or "no plan", spy_entry=spot)
+                    break
                 if plan.credit >= s["MIN_CREDIT"]:
                     if plan.contracts == 0:
                         record.update(action="skip", reason="account too small for one contract", spy_entry=spot)

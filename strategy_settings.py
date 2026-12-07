@@ -157,21 +157,29 @@ def load(path: str | None = None, base: dict | None = None) -> dict:
     """Return the validated overrides on disk, or ``{}``.
 
     Any problem (missing file, bad JSON, not an object, unknown key, out-of-range value, cross-field failure)
-    returns ``{}`` so the bot runs on its defaults rather than a half-applied mix.
+    returns ``{}`` so the bot runs on its defaults rather than a half-applied mix. Every reason except "no file"
+    is logged as a warning, so a rejected file is never silent (review finding 8).
     """
     path = path or SETTINGS_PATH
     try:
         with open(path, encoding="utf-8") as fh:
             data = json.load(fh)
-    except (OSError, ValueError):
+    except FileNotFoundError:
+        return {}  # no overrides saved: the normal case, nothing to report
+    except (OSError, ValueError) as exc:
+        log.warning("Ignoring %s: could not read it as JSON (%s). Using the defaults.", path, exc.__class__.__name__)
         return {}
     if not isinstance(data, dict):
+        log.warning("Ignoring %s: it is not a JSON object. Using the defaults.", path)
         return {}
     try:
         values, errors = validate(data, base=base)
     except Exception:  # noqa: BLE001 - a settings file must never crash a caller
+        log.warning("Ignoring %s: validation failed unexpectedly. Using the defaults.", path)
         return {}
     if errors:
+        detail = "; ".join(f"{k}: {v}" for k, v in sorted(errors.items()))
+        log.warning("Ignoring every setting in %s because some are invalid (%s). Using the defaults.", path, detail)
         return {}
     return values
 
