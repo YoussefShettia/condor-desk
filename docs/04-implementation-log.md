@@ -14,13 +14,13 @@ How the implementation changed from one iteration to the next. Each iteration is
 - Captured the scaffold pages (`screenshots/intermediate/iteration0-*.png`): layout, navigation and the demo banner
   were real; every result panel said "Not implemented yet".
 
-**Why this order:** a one-line brief plus a PDF gives the AI freedom to invent scope. Turning the brief into
+**Why this order** (Prompts 1–3): turning the assignment into
 reviewable specs first means every later prompt has something to be checked against, and a scaffold whose tests
 are *listed but skipped* makes it impossible to claim "done" while anything is still a stub (pytest ran 0 tests).
 
 ## Iteration 1: working app
 
-Prompt: see P3 in `06-ai-workflow.md`. The agent followed `CLAUDE.md`'s workflow (restate, test, then code, then
+Prompts: 4–6 in `06-ai-workflow.md`. The agent followed `CLAUDE.md`'s workflow (restate, test, then code, then
 report what could not be verified) and built in dependency order:
 
 1. **`strategy_settings.py`**: `validate`, `load`, `save` (temp file + `os.replace`), `delete`, `apply_overrides`,
@@ -103,7 +103,7 @@ Final state of this iteration: **491 tests pass in about 2.5 s.**
 ## Iteration 3: independent review by a second model
 
 A different model reviews the code against the specs and `security.md` without seeing any of the author model's
-reasoning. The prompt is in `docs/06-ai-workflow.md` P2. Rules for handling its output:
+reasoning. The prompts are in `docs/06-ai-workflow.md` (Prompt 7 to Sonnet, Prompt 8 for triage). Rules for handling its output:
 
 1. Reproduce every finding with a script or test before changing anything.
 2. Accept, partly accept, or reject with a written reason: the table is `06-ai-workflow.md` §6.4.

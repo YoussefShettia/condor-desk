@@ -13,7 +13,7 @@ bot reads, and the claim that the planner and simulator follow the bot's rules. 
 | Safety | No order-placing code anywhere in the web app | Source scan | `tests/test_safety.py` |
 | Test quality | Do the tests catch real bugs? | Hand-run mutation testing | §5.4 below |
 | Manual | Visual check, responsive layout, end-to-end settings round-trip into the bot | Browser | §5.5 below |
-| Independent review | A second AI model reviews the code against `bot.py` and `security.md` | Claude Sonnet sub-agent | `docs/06-ai-workflow.md`; regression tests in `tests/test_review_fixes.py` |
+| Independent review | A second AI model reviews the code against `bot.py` and `security.md` | Claude Sonnet (separate chat) | `docs/06-ai-workflow.md`; regression tests in `tests/test_review_fixes.py` |
 
 ### Oracles: how a test knows the right answer
 

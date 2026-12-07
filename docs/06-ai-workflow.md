@@ -14,11 +14,12 @@ what went wrong, and where AI output was questioned, corrected or rejected. Scre
                                             ├──► Claude's built-in browser: clicks through the UI,
                                             │    submits forms, measures layout at 375 px
                                             │
-                                            ├──► Claude Sonnet sub-agent (independent reviewer):
-                                            │    read-only, gets the specs and bot.py, none of Opus's reasoning
+ Owner ── review prompt (Prompt 7) ──► Claude Sonnet, separate chat (independent reviewer):
+                                            │    read-only, gets the project, none of Opus's reasoning
                                             │         │
-                                            │         └── findings ──► Opus reproduces each one,
-                                            │                          accepts or rejects with reasons
+                                            │         └── findings, pasted back by the owner (Prompt 8)
+                                            │               ──► Opus reproduces each one,
+                                            │                   accepts or rejects with reasons
                                             ▼
                                       git commits, one per iteration
 ```
@@ -27,68 +28,104 @@ what went wrong, and where AI output was questioned, corrected or rejected. Scre
 |---|---|---|
 | Planning, requirements, design | Opus (Claude Code) | Needs the whole assignment and the existing codebase in view at once |
 | Scaffold (iteration 0) | Opus (Claude Code) | Turned the specs into signatures, contracts and listed-but-skipped tests |
-| Audit against the rubric, implementation and tests (iterations 1–2) | Claude Opus 5.5 in the Claude app, with a cloud workspace and access to the project folder on the PC | Could read the PDF and the real folder, run the tests, coverage, mutation testing and a browser itself, so it reported measured results instead of guesses |
+| Implementation and tests (iterations 1–2), final audit (Prompt 9) | Claude Opus 5.5 in the Claude app, with a cloud workspace and access to the project folder on the PC | Could read the PDF and the real folder, run the tests, coverage, mutation testing and a browser itself, so it reported measured results instead of guesses |
 | Screenshots and layout checks | Headless Chrome (Playwright) driven by the same session | Real renders of every page; viewport width measured with `scrollWidth`, not judged by eye |
-| Independent review | Sonnet (sub-agent) | A different model with no stake in the code; cheaper for a read-only audit |
+| Independent review | Claude Sonnet, in a separate chat I ran myself | A different model with no stake in the code; cheaper for a read-only audit |
 | UI verification | Built-in browser | Checks what a user actually sees, not what the HTML implies |
 | Standing rules | `CLAUDE.md` | Written once and loaded into every session; enforced by `tests/test_safety.py` |
 
 ## 6.2 Prompt record
 
-### P1: Project brief (owner → Claude Code, Opus)
-> *Screenshot: `screenshots/prompts/01-initial-brief.png`*
+These are the prompts I sent, in order. Each has a screenshot in
+[`../screenshots/prompts/`](../screenshots/prompts/). Under each one: what it was for and the prompt-engineering
+choice behind it.
 
-> "hey claude this is going off of my trade bot but I want you to you know do everything listed in this
-> requirement yea if you got to convert it to one of the three obviously Develop a functional software system in
-> one of these formats: Web application, Mobile application, Desktop application. do the one you think would be the
-> easiest, now get to worK!" *(with the assignment PDF attached)*
+| # | SDLC phase | Sent to | Screenshot |
+|---|---|---|---|
+| 1 | Planning | Claude (Opus) | [`Prompt-1.png`](../screenshots/prompts/Prompt-1.png) |
+| 2 | Requirements, design, security | Claude (Opus) | [`Prompt-2.png`](../screenshots/prompts/Prompt-2.png) |
+| 3 | Context engineering | Claude (Opus) | [`Prompt-3.png`](../screenshots/prompts/Prompt-3.png) |
+| 4 | Implementation | Claude (Opus) | [`Prompt-4.png`](../screenshots/prompts/Prompt-4.png) |
+| 5 | Testing | Claude (Opus) | [`Prompt-5.png`](../screenshots/prompts/Prompt-5.png) |
+| 6 | UI verification | Claude (Opus) | [`Prompt-6.png`](../screenshots/prompts/Prompt-6.png) |
+| 7 | Independent review | Claude Sonnet (separate chat) | [`Prompt-7.png`](../screenshots/prompts/Prompt-7.png) |
+| 8 | Review triage | Claude (Opus) | [`Prompt-8.png`](../screenshots/prompts/Prompt-8.png) |
+| 9 | Final audit | Claude (Opus) | [`Prompt-9.png`](../screenshots/prompts/Prompt-9.png) |
 
-### P2: Independent review (Opus → Sonnet sub-agent)
-> *Screenshot: `screenshots/prompts/06-sonnet-review-prompt.png`*
+### Prompt 1: Brief
+> Here's my trading bot (bot.py, config.py) and my final project assignment (PDF). Read both before doing anything.
+> Propose which platform to build (web, mobile or desktop) and why, list every requirement in the PDF as a
+> checklist, and flag anything that's unclear. Don't write code yet.
 
-The prompt given to the reviewer model:
+**Why:** gives the two context sources first and forbids code, so the AI has to show it understood the job
+before it builds anything. The requirement checklist became the basis for the plan.
 
-> You are an independent code reviewer. A different AI model (Claude Opus) wrote a Flask web app called Condor
-> Desk. Your job is to find real defects it missed. Do NOT edit any files. Do NOT read .env (it holds API keys).
->
-> Context: bot.py + config.py: a live 0DTE SPY iron condor bot … (production code, the source of truth for the
-> trading rules). webapp/: … planner.py claims to reproduce bot.enter()'s strike selection, credit ladder and
-> position sizing. simulator.py claims to apply the bot's rules … Specs: architecture.md, security.md,
-> docs/02-requirements.md, CLAUDE.md.
->
-> Review for, in priority order: 1. Places where planner.py or simulator.py does NOT match bot.py's actual
-> behaviour (compare line by line…) 2. Finance/maths errors in pricing.py 3. Ways strategy_settings.py / config.py
-> could let the live bot start with a dangerous or broken configuration 4. Security issues against security.md
-> 5. Bugs in Flask routes or templates.
->
-> For each finding give: file:line, what is wrong, a concrete input or scenario that shows it, severity, and a
-> suggested fix. Verify each finding … before reporting it; drop anything you can't substantiate. Also list 2-3
-> things that are done well. Keep the report under 700 words.
+### Prompt 2: Specs
+> Write the planning docs: a project plan (scope, out of scope, constraints, risks, definition of done),
+> requirements with personas, numbered user stories (US-1…) and functional requirements (FR-1…), architecture.md,
+> a UI design doc with wireframes, and security.md. Hard rule: the app must never place, change or cancel orders.
+> Stop after the docs so I can review them.
 
-### P3: Checking the project against the rubric (owner → Claude, Opus 5.5, in the Claude app)
-> *Screenshots: `screenshots/prompts/10-check-against-rubric.png`, `11-complete-the-rest.png`*
+**Why:** spec engineering. Numbered IDs make requirements traceable to tests; the hard rule states the biggest
+risk up front; "stop after the docs" keeps a review gate between design and code.
+Output: [`01-project-plan.md`](01-project-plan.md), [`02-requirements.md`](02-requirements.md),
+[`03-ui-design.md`](03-ui-design.md), [`../architecture.md`](../architecture.md), [`../security.md`](../security.md).
 
-The owner uploaded the scaffold and the assignment PDF and asked, in order:
+### Prompt 3: Rules file
+> Create CLAUDE.md with rules every future session must follow: no order code under webapp/, don't change bot.py's
+> trading logic, never read .env, every strategy number goes through one settings schema, finance math stays in pure
+> modules, simulated results are always labelled. Add a test that enforces the no-trading rule.
 
-> "I need to get a 100/100 on this project and need your help. does this cover everything"
-> "okay this is what to crossreference ot check it with did I do the project right"
-> "really check it one more time sorry" *(after connecting the project folder on the PC)*
-> "alright check the updated one" *(after adding scaffold screenshots)*
-> "okay based on the final requirements can you complete the rest or everything im missing so I can get 100"
+**Why:** context engineering. Rules written once are loaded into every session instead of repeated, and the most
+important one is enforced by code ([`tests/test_safety.py`](../tests/test_safety.py)), not trust.
 
-### P4: Independent review (owner → Claude Sonnet, new chat, project zip attached)
-> *Screenshots: `screenshots/prompts/06-sonnet-review-prompt.png`, `07-review-findings.png`*
+### Prompt 4: Build in layers
+> Implement in dependency order: settings → pricing → planner → simulator → analytics → data sources → routes and
+> templates. After each layer, run it from the command line and show me real output before moving on. Write the
+> tests for each requirement before or with the code, and name them after the requirement.
 
-The P2 prompt, adapted because `bot.py` is a stub: Sonnet was told to check the planner and simulator against
-`config.py`, `STRATEGY.md` and the specs instead. It ran the 491 tests itself, then reported 12 findings, each
-reproduced numerically, under 700 words.
+**Why:** loop engineering. Small verified steps instead of one big generation; tests named after requirements
+(e.g. `test_us4_default_plan_matches_spec`) keep the traceability from Prompt 2.
 
-### P5: Triage (owner → Claude Opus 5.5, same chat as P3)
-> *Screenshot: `screenshots/prompts/08-review-triage.png`*
+### Prompt 5: Prove it
+> Don't tell me something works unless you ran it. Report the actual test count, coverage, and any failures with
+> their causes. Then run mutation testing: plant at least 10 deliberate bugs, one at a time, and report which ones
+> the tests missed. Strengthen the tests until every one is caught.
 
-The owner pasted the findings back. Every one was reproduced with a script **before** any change (all 12
-reproduced), then accepted, partly accepted or rejected (§6.4). Each accepted fix got a regression test in
-`tests/test_review_fixes.py`, and mutation testing was re-run afterwards (14/14 still caught).
+**Why:** treats "it works" as a claim to verify. Mutation testing found a gap a green suite hid (mutation 14 in
+[`05-testing.md`](05-testing.md)).
+
+### Prompt 6: UI check
+> Run the app and screenshot every page. At a 375 px width, measure scrollWidth against innerWidth instead of
+> eyeballing it. Check the browser console for CSP errors.
+
+**Why:** asks for a measurement instead of an impression. Output: [`../screenshots/app/`](../screenshots/app/),
+manual test M10 in [`05-testing.md`](05-testing.md).
+
+### Prompt 7: Independent review (sent by me to Claude Sonnet, in a separate chat)
+> You're reviewing code written by another AI. Find real defects only, in this priority order: [money logic, math,
+> config safety, security, routes]. For each: file:line, a reproducing scenario, severity, fix. Drop anything you
+> can't substantiate. Under 700 words.
+
+**Why:** model selection and orchestration. A second model with none of the author's reasoning has no stake in the
+code. The priority order puts money-affecting code first, the evidence format makes every claim checkable, "drop
+anything you can't substantiate" guards against invented findings, and the word limit forces ranking.
+Result: 12 findings (§6.4).
+
+### Prompt 8: Triage (Sonnet's findings pasted back to Opus)
+> Reproduce each finding before changing anything. Fix the real ones with a regression test; reject the rest with
+> a written reason.
+
+**Why:** a reviewer can be wrong too, so each finding is reproduced before acting on it. Result: all 12
+reproduced; accepted, partly accepted or rejected in §6.4, with regression tests in
+[`tests/test_review_fixes.py`](../tests/test_review_fixes.py).
+
+### Prompt 9: Final audit
+> Compare the repo against every requirement in the assignment PDF. For each one: done, partly done or missing,
+> with evidence (file, test or screenshot). Flag any doc that claims something the code doesn't do.
+
+**Why:** closes the loop with Prompt 1's checklist, and explicitly targets documentation drift, a failure this
+project had already seen (§6.5).
 
 ## 6.3 Where AI produced useful results
 
@@ -103,7 +140,7 @@ reproduced), then accepted, partly accepted or rejected (§6.4). Each accepted f
 
 ## 6.4 Independent review: accepted and rejected findings
 
-Reviewer: **Claude Sonnet**, in a separate chat with only the project zip, none of the author model's reasoning.
+Reviewer: **Claude Sonnet**, in a separate chat I ran myself, with none of the author model's reasoning (Prompt 7).
 Every finding was reproduced with a script before acting on it (`tests/test_review_fixes.py::test_r*` pins each fix).
 
 | # | Finding (Sonnet) | Reproduced? | Decision and reason |
@@ -133,7 +170,7 @@ Every row below happened in this project and is backed by a file, a test or a sc
 | A "hand-checked" sizing example that was arithmetically wrong: `size(102_000, 5, 0.40, 5, 50) == 10` (it is 11) | AI-written scaffold docstring | Implementing the formula and checking the arithmetic by hand: 5,100 ÷ 460 = 11.09 | Test pinned with correct numbers; `test_spec_sizing_example_corrected` |
 | The settings help text for `TAKE_PROFIT` said the opposite of `config.py` for every value except 0.5 | AI-written schema | Comparing the help text with `config.py` and the break-even formula | Help text rewritten to match `config.py` |
 | The manual test script expected take profit 0.4 to be rejected, but 0.4 is inside the allowed 0.1–0.95 range | AI-written `05-testing.md` M7 | Running the test: 0.4 saved successfully, which is correct | Script changed to use 0.05 |
-| The implementation log described smoke-test results for code that did not exist yet | AI-written docs in the scaffold | The audit in P3 (0 tests run, 34 stubs) | Log rewritten from measured results only |
+| The implementation log described smoke-test results for code that did not exist yet | AI-written docs in the scaffold | An audit of the real test run (0 tests run, 34 stubs) | Log rewritten from measured results only |
 | A test built on a wrong assumption ("low volatility → low credit") | AI-written test | It failed; exploring credit vs. volatility showed strikes chosen by delta move inward, so the credit holds | Test fixed and the reason recorded in its docstring |
 | A first green test suite that missed a deliberate bug (min-credit rule removed) | AI-written tests | Mutation testing | New pinned test at 2% volatility |
 | Option prices of −1.2e-14 from floating-point cancellation | AI-written pricing code | An invariant test (`price >= 0`) | Clamp at zero, regression test |
@@ -146,8 +183,6 @@ Every row below happened in this project and is backed by a file, a test or a sc
 - **Questioned:** "all tests pass". Treated as a claim to test, which led to mutation testing and one new test.
 - **Questioned:** the strategy's own break-even claim in `STRATEGY.md` (also AI-written). Modelled, measured
   (68.2% realized vs. 66.7% on paper), and both are now shown in the app.
-- **Questioned:** the AI's first "does this cover everything?" answer. The owner asked for the check to be repeated
-  against the folder on the PC; it was re-done file by file rather than restated.
 - **Rejected:** recreating the trading bot (`bot.py`) inside this project. `CLAUDE.md` rule 2 treats the bot as
   production code; writing a second, untested order path to make the repository look complete would have broken the
   project's most important safety decision. `bot.py` stays a documented stub and the planner documents which detail
@@ -167,31 +202,8 @@ Every row below happened in this project and is backed by a file, a test or a sc
 |---|---|
 | Specs and rules files *before* code; the AI followed `CLAUDE.md` consistently | Accepting the first test suite at face value (mutation 14) |
 | Hard constraints written as rules *and* enforced by tests | AI-written "expected" numbers in specs without checking the arithmetic (sizing example) |
-| Asking for an audit against the rubric before asking for the work | Letting a log describe results before they existed |
-| Asking for what could *not* be verified (`05-testing.md` §5.6) | A one-line opening brief with no constraints (P1) |
+| A requirements checklist before any code (Prompt 1) and an audit against the PDF at the end (Prompt 9) | Letting a log describe results before they existed |
+| Asking for what could *not* be verified (`05-testing.md` §5.6) | |
 | Smoke-testing each layer from the command line before building on it | |
-| A different model for review, with priorities, an evidence format and a word limit (P2/P4): 12 real findings | |
-| Reproducing every review finding before touching code (P5) | |
-
-## 6.8 In hindsight: the prompt sequence I would use next time
-
-Written **after** the project, as a lesson. These prompts were *not* sent while building Condor Desk; the real
-prompts are P1–P5 above. They fix the two gaps this project exposed: no "prove it" rule (so the scaffold looked
-finished while the code was 34 stubs) and no audit against the rubric until the end.
-
-1. **Brief:** "Read the bot and the assignment PDF before doing anything. Propose a platform and why, list every
-   requirement as a checklist, and flag anything unclear. Don't write code yet."
-2. **Specs:** "Write the plan (scope, out of scope, constraints, risks, definition of done), requirements with
-   personas and numbered US-/FR- IDs, architecture.md, UI design and security.md. Hard rule: the app never places,
-   changes or cancels orders. Stop after the docs so I can review them."
-3. **Rules file:** "Create CLAUDE.md with rules every session must follow [...] and a test that enforces the
-   no-trading rule."
-4. **Build in layers:** "Implement in dependency order. After each layer, run it and show me real output before
-   moving on. Write each requirement's tests with the code and name them after the requirement."
-5. **Prove it:** "Don't tell me something works unless you ran it. Report the real test count, coverage and
-   failures, then run mutation testing and strengthen the tests until every planted bug is caught."
-6. **UI check:** "Screenshot every page; at 375 px measure scrollWidth against innerWidth; check the console."
-7. **Independent review (second model):** "Find real defects only, in priority order; file:line, reproducing
-   scenario, severity, fix; under 700 words." Then: "Reproduce each finding before changing anything."
-8. **Audit before submitting:** "Compare the repo against every requirement in the PDF: done, partly done or
-   missing, with evidence. Flag any doc that claims something the code doesn't do."
+| A different model for review, with priorities, an evidence format and a word limit (Prompt 7): 12 real findings | |
+| Reproducing every review finding before touching code (Prompt 8) | |

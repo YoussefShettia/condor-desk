@@ -80,7 +80,7 @@ Three platforms were allowed. Web was chosen because:
 | Requirements | `02-requirements.md` | Claude drafts requirements, personas and stories, plus a traceability table so each story maps to a page and a test |
 | Design | `architecture.md`, `03-ui-design.md` | Claude proposes the structure: pure logic kept out of Flask for testability |
 | Implement | `webapp/`, `strategy_settings.py` | Claude Code writes code in iterations, each followed by tests |
-| Test | `tests/`, `05-testing.md` | Opus writes tests; a separate Sonnet sub-agent does an independent review |
+| Test | `tests/`, `05-testing.md` | Opus writes tests; Claude Sonnet, in a separate chat, does an independent review |
 | Document | `README.md`, `06-ai-workflow.md`, `security.md` | Claude drafts; owner reviews and writes the personal reflection |
 
 ## 1.8 Definition of done

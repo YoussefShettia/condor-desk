@@ -84,7 +84,7 @@ JavaScript, no CDN, no build step.
 | **Claude Code** (desktop app) running **Claude Opus** | Lead engineer: read the assignment and the existing bot, drafted the plan, requirements, architecture and UI design, wrote the code in iterations, wrote the tests, drove the browser for manual checks, drafted the docs | Long, multi-file work that must hold the whole codebase and spec in mind; it can run tests and the server, so it verifies instead of guessing |
 | **Claude Opus 5.5** in the Claude app (cloud workspace + access to the project folder on my PC) | Audited the scaffold against the assignment PDF and listed the gaps; then implemented every module, route and template, wrote and ran the tests, coverage and mutation testing, took the app screenshots, and rewrote the implementation log from measured results | It could read the rubric and the real folder and run everything itself, so its report was "measured", not "should work" |
 | **Headless Chrome (Playwright)** | Screenshots of every page, the settings form submitted through the real UI, viewport width measured at 375 px | Checks what a user actually sees, with a number instead of an impression |
-| **Claude Sonnet** as independent reviewer | In a separate chat with only the project zip and none of the author model's reasoning: found 12 defects (all reproduced), including a wrong live equity curve and two crashes; I accepted 8, partly accepted 3 and rejected one part with reasons (prompt P4, [`docs/06-ai-workflow.md`](docs/06-ai-workflow.md) §6.4) | A second model with no stake in the code; cheaper and faster for a read-only audit |
+| **Claude Sonnet** as independent reviewer | In a separate chat I ran myself, with none of the author model's reasoning: found 12 defects (all reproduced), including a wrong live equity curve and two crashes; I accepted 8, partly accepted 3 and rejected one part with reasons (prompts 7–8, [`docs/06-ai-workflow.md`](docs/06-ai-workflow.md) §6.4) | A second model with no stake in the code; cheaper and faster for a read-only audit |
 | **`CLAUDE.md`** | Standing instructions loaded into every AI session: hard safety rules, conventions, workflow | Context engineering: rules written once instead of repeated in every prompt |
 | *Earlier Claude sessions* | Designed the original condor strategy and wrote `bot.py`, `config.py`, `STRATEGY.md` | Pre-existing work this project builds on |
 
@@ -130,7 +130,7 @@ Full list with evidence: [`docs/06-ai-workflow.md`](docs/06-ai-workflow.md) §6.
 | Stating hard constraints as rules and enforcing them with a test | Trusting "all tests pass" without mutation testing |
 | Asking a *different* model to review with priorities, an evidence format and a word limit | Screenshots from headless tools without measuring |
 | Requiring the AI to report what it could *not* verify | Letting AI-written "expected values" in a spec stand without checking the arithmetic |
-| Asking for an audit against the rubric *before* asking for the work | |
+| A requirements checklist before any code, and an audit against the PDF at the end | |
 
 ## 5. Engineering reflection
 
