@@ -2,19 +2,36 @@
 
 One schema means the bot can never accept a value the web form would reject (or the other way round).
 
-    SCHEMA   field name -> (type, min, max, group, help text)
+    SCHEMA          field name -> (type, min, max, group, help text)
+    defaults()      -> the values written in config.py, read without importing it
     validate(form)  -> (values, errors)   coerce types, check ranges and cross-field rules
     load()          -> dict of overrides, or {} if the file is missing or invalid
     save(values)    -> write atomically (temp file + os.replace)
+    delete()        -> remove the overrides file (Reset button)
     apply_overrides(namespace) -> set valid values onto config.py's globals, or nothing at all
 
-SCAFFOLD: the schema table and the five functions above are declared below with their contracts; the bodies
-are TODO. Do not add a setting anywhere else: it belongs in SCHEMA, with a range test.
+Do not add a setting anywhere else: it belongs in SCHEMA, with a range test.
 """
 
 from __future__ import annotations
 
-SETTINGS_PATH = "strategy_settings.json"
+import ast
+import json
+import logging
+import math
+import os
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+# Resolved next to this file, not the current directory: the bot is started by systemd/cron from another
+# directory, and a cwd-relative path would make it silently ignore the settings saved from the web app.
+SETTINGS_PATH = os.path.join(HERE, "strategy_settings.json")
+CONFIG_PATH = os.path.join(HERE, "config.py")
+
+# Smallest gap, in dollars per share, between the credit and the stop level. Below this an ordinary bid/ask
+# wobble right after the fill could trip the stop (cross-field rule 3).
+MIN_STOP_ROOM = 0.05
 
 SCHEMA: dict[str, tuple[type, float, float, str, str]] = {
     "ENTRY_START_MINUTES": (int, 0, 200, "Entry", "Minutes after the open when the bot may enter."),
@@ -25,57 +42,179 @@ SCHEMA: dict[str, tuple[type, float, float, str, str]] = {
     "MAX_MOVE_PCT": (float, 0.2, 3.0, "Entry", "Skip if SPY has moved more than this % from yesterday's close."),
     "RISK_PCT": (float, 0.5, 10.0, "Risk", "Worst-case loss as a % of equity."),
     "MAX_CONTRACTS": (int, 1, 100, "Risk", "Hard cap on contracts per trade."),
-    "TAKE_PROFIT": (float, 0.1, 0.95, "Exits", "Close once this fraction of the credit is earned."),
+    "TAKE_PROFIT": (
+        float, 0.1, 0.95, "Exits",
+        "Close when the cost to buy back falls to this fraction of the credit (0.5 keeps half).",
+    ),
     "STOP_LOSS": (float, 1.5, 5.0, "Exits", "Close when the cost to undo reaches this multiple of the credit."),
     "EXIT_MINUTES_BEFORE_CLOSE": (int, 5, 180, "Exits", "Flatten everything this long before the bell."),
 }
 
+GROUPS = ("Entry", "Strikes", "Risk", "Exits")
 
-def validate(form: dict) -> tuple[dict, dict]:
+log = logging.getLogger(__name__)
+
+
+def defaults(config_path: str | None = None) -> dict:
+    """The default values written in ``config.py``, read with ``ast`` so no override is applied.
+
+    Importing ``config`` would return the *overridden* values, and the web app needs the originals to show
+    "default" next to each field and to save only what differs.
+    """
+    path = config_path or CONFIG_PATH
+    with open(path, encoding="utf-8") as fh:
+        tree = ast.parse(fh.read(), filename=path)
+    found: dict = {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            name = node.targets[0].id
+            if name in SCHEMA:
+                found[name] = ast.literal_eval(node.value)
+    return found
+
+
+def _coerce(name: str, raw) -> tuple[object | None, str | None]:
+    """Turn one raw value into the schema type and range-check it. Returns ``(value, error)``."""
+    kind, low, high, _group, _help = SCHEMA[name]
+    if isinstance(raw, bool):
+        return None, "Must be a number."
+    text = str(raw).strip()
+    if text == "":
+        return None, "Required."
+    if len(text) > 32:
+        # A 400-digit integer parses fine but overflows float(); refuse long input before converting it.
+        return None, "Must be a number."
+    try:
+        number = float(text)
+    except (ValueError, OverflowError):
+        return None, "Must be a number."
+    if not math.isfinite(number):
+        return None, "Must be a number."
+    if kind is int:
+        if number != int(number):
+            return None, "Must be a whole number."
+        value = int(number)
+    else:
+        value = float(number)
+    if value < low or value > high:
+        return None, f"Must be between {_fmt(low)} and {_fmt(high)}."
+    return value, None
+
+
+def _fmt(x: float) -> str:
+    return str(int(x)) if float(x).is_integer() else str(x)
+
+
+def validate(form, base: dict | None = None) -> tuple[dict, dict]:
     """Coerce and range-check form input.
 
     Returns ``(values, errors)``: ``values`` holds coerced numbers for the fields that were present and valid,
-    ``errors`` maps a field name to a human-readable message. Cross-field rules to enforce:
+    ``errors`` maps a field name to a human-readable message. Keys outside SCHEMA are errors too (there is no
+    silent pass-through to ``config``). Cross-field rules are checked on ``base`` (defaults) merged with the
+    submitted values:
 
       * ENTRY_START_MINUTES < ENTRY_END_MINUTES
       * MIN_CREDIT < WING_WIDTH (a credit can never exceed the risk it caps)
-      * STOP_LOSS wide enough that a normal fill cannot trigger it (ties to MIN_CREDIT)
+      * (STOP_LOSS - 1) x MIN_CREDIT >= MIN_STOP_ROOM, so a normal fill cannot trigger the stop
 
-    TODO: implement. Non-numeric and huge-number input must produce an error, never an exception.
+    Never raises on bad input.
     """
-    raise NotImplementedError
+    values: dict = {}
+    errors: dict = {}
+    for key in form.keys():
+        if key == "csrf":
+            continue
+        if key not in SCHEMA:
+            errors[key] = "Unknown setting."
+            continue
+        value, error = _coerce(key, form[key])
+        if error:
+            errors[key] = error
+        else:
+            values[key] = value
+
+    if errors:
+        return values, errors
+
+    merged = dict(base if base is not None else defaults())
+    merged.update(values)
+    try:
+        if merged["ENTRY_START_MINUTES"] >= merged["ENTRY_END_MINUTES"]:
+            errors["ENTRY_END_MINUTES"] = "Entries must stop after they start."
+        if merged["MIN_CREDIT"] >= merged["WING_WIDTH"]:
+            errors["MIN_CREDIT"] = "The minimum credit must be less than the wing width."
+        if (merged["STOP_LOSS"] - 1) * merged["MIN_CREDIT"] < MIN_STOP_ROOM - 1e-9:
+            errors["STOP_LOSS"] = (
+                f"Too tight for a ${merged['MIN_CREDIT']:.2f} credit: an ordinary price wobble could trigger it. "
+                "Raise the stop or the minimum credit."
+            )
+    except KeyError as missing:  # base without a schema key: treat as invalid rather than crash
+        errors[str(missing.args[0])] = "Missing value."
+    return values, errors
 
 
-def load(path: str | None = None) -> dict:
+def load(path: str | None = None, base: dict | None = None) -> dict:
     """Return the validated overrides on disk, or ``{}``.
 
-    TODO: implement. Any problem (missing file, bad JSON, unknown key, out-of-range value) returns ``{}`` so the
-    bot runs on its defaults rather than a half-applied mix. Resolve ``path`` when called, not at import time.
+    Any problem (missing file, bad JSON, not an object, unknown key, out-of-range value, cross-field failure)
+    returns ``{}`` so the bot runs on its defaults rather than a half-applied mix.
     """
-    raise NotImplementedError
+    path = path or SETTINGS_PATH
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    try:
+        values, errors = validate(data, base=base)
+    except Exception:  # noqa: BLE001 - a settings file must never crash a caller
+        return {}
+    if errors:
+        return {}
+    return values
 
 
 def save(values: dict, path: str | None = None) -> None:
-    """Write validated overrides atomically: temp file in the same directory, then os.replace.
-
-    TODO: implement.
-    """
-    raise NotImplementedError
+    """Write validated overrides atomically: temp file in the same directory, then os.replace."""
+    path = path or SETTINGS_PATH
+    directory = os.path.dirname(os.path.abspath(path))
+    fd, tmp = tempfile.mkstemp(prefix=".settings-", suffix=".json", dir=directory)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(values, fh, indent=2, sort_keys=True)
+            fh.write("\n")
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def delete(path: str | None = None) -> bool:
-    """Remove the overrides file (used by the Reset button). Return True if something was deleted.
+    """Remove the overrides file (used by the Reset button). Return True if something was deleted."""
+    path = path or SETTINGS_PATH
+    try:
+        os.remove(path)
+        return True
+    except FileNotFoundError:
+        return False
 
-    TODO: implement.
-    """
-    raise NotImplementedError
 
-
-def apply_overrides(namespace: dict) -> None:
+def apply_overrides(namespace: dict, path: str | None = None) -> dict:
     """Apply valid overrides onto a module's ``globals()``; apply nothing if any value is invalid.
 
-    Called as the last line of ``config.py``.
-
-    TODO: implement. Must never raise: a broken settings file must not stop the bot from starting.
+    Called as the last line of ``config.py``. Never raises: a broken settings file must not stop the bot from
+    starting. Returns what was applied, so the bot can log it.
     """
-    raise NotImplementedError
+    try:
+        base = {k: namespace[k] for k in SCHEMA if k in namespace}
+        overrides = load(path, base=base)
+        namespace.update(overrides)
+        return overrides
+    except Exception:  # noqa: BLE001
+        log.exception("Ignoring strategy settings: could not apply them")
+        return {}

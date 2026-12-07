@@ -3,8 +3,6 @@
 No Flask, no network, no file I/O (CLAUDE.md rule 5), so every function here is unit-testable in milliseconds and
 the same code could be reused by the bot's `report.py`.
 
-SCAFFOLD: signatures and contracts only.
-
 Conventions
 -----------
 * Prices are per share, in dollars. A contract is 100 shares.
@@ -30,27 +28,74 @@ def t_years(minutes: float) -> float:
     return minutes / TRADING_MINUTES_PER_YEAR
 
 
+def _d1_d2(spot: float, strike: float, vol: float, minutes: float) -> tuple[float, float]:
+    t = t_years(minutes)
+    sd = vol * sqrt(t)
+    d1 = (log(spot / strike) + 0.5 * sd * sd) / sd
+    return d1, d1 - sd
+
+
+def _expired(minutes: float, vol: float) -> bool:
+    """At or past expiry, or with no volatility, an option is worth its intrinsic value."""
+    return minutes <= 0 or vol <= 0
+
+
 def price(kind: str, spot: float, strike: float, vol: float, minutes: float) -> float:
     """Black-Scholes price of one call ('C') or put ('P') share at a zero rate.
 
-    TODO: implement ``d1 = (ln(S/K) + vol²T/2) / (vol√T)``, ``d2 = d1 − vol√T``, then
+    ``d1 = (ln(S/K) + vol²T/2) / (vol√T)``, ``d2 = d1 − vol√T``,
     ``C = S·N(d1) − K·N(d2)`` and ``P = K·N(−d2) − S·N(−d1)``.
     """
-    raise NotImplementedError
+    kind = kind.upper()
+    if kind not in ("C", "P"):
+        raise ValueError(f"kind must be 'C' or 'P', not {kind!r}")
+    if _expired(minutes, vol):
+        return max(0.0, spot - strike) if kind == "C" else max(0.0, strike - spot)
+    d1, d2 = _d1_d2(spot, strike, vol, minutes)
+    if kind == "C":
+        value = spot * norm_cdf(d1) - strike * norm_cdf(d2)
+    else:
+        value = strike * norm_cdf(-d2) - spot * norm_cdf(-d1)
+    # Far out of the money the two terms cancel to about 1e-14 and float error can leave a tiny negative price.
+    return max(0.0, value)
 
 
 def delta(kind: str, spot: float, strike: float, vol: float, minutes: float) -> float:
-    """Black-Scholes delta. Calls are positive, puts negative.
+    """Black-Scholes delta. Calls are positive, puts negative; ``delta('C') − delta('P') == 1``."""
+    kind = kind.upper()
+    if kind not in ("C", "P"):
+        raise ValueError(f"kind must be 'C' or 'P', not {kind!r}")
+    if _expired(minutes, vol):
+        call = 1.0 if spot > strike else 0.0
+    else:
+        call = norm_cdf(_d1_d2(spot, strike, vol, minutes)[0])
+    return call if kind == "C" else call - 1.0
 
-    TODO: implement. ``delta('C') − delta('P') == 1`` must hold for every input; a test checks it.
-    """
-    raise NotImplementedError
+
+def prob_above(spot: float, strike: float, vol: float, minutes: float) -> float:
+    """Risk-neutral probability that SPY finishes above ``strike`` (lognormal, zero rate): N(d2)."""
+    if _expired(minutes, vol):
+        return 1.0 if spot > strike else 0.0
+    return norm_cdf(_d1_d2(spot, strike, vol, minutes)[1])
 
 
-def strike_for_delta(kind: str, spot: float, target_delta: float, vol: float, minutes: float) -> float:
+def strike_for_delta(kind: str, spot: float, target_delta: float, vol: float, minutes: float,
+                     band: int = 25) -> float:
     """Search $1 strikes for the one whose |delta| is closest to ``target_delta``.
 
-    TODO: implement. Search a band around the spot (say ±25 strikes), keep the closest, and break ties toward the
-    strike further from the spot so a tie never shrinks the condor.
+    Only out-of-the-money strikes are searched (puts below the spot, calls above), up to ``band`` dollars away.
+    Ties go to the strike further from the spot, so a tie never shrinks the condor.
     """
-    raise NotImplementedError
+    kind = kind.upper()
+    base = int(spot)
+    if kind == "P":
+        candidates = [float(base - i) for i in range(0, band + 1)]
+    else:
+        candidates = [float(base + 1 + i) for i in range(0, band + 1)]
+    best = None
+    best_gap = None
+    for strike in candidates:  # ordered from nearest to farthest
+        gap = abs(abs(delta(kind, spot, strike, vol, minutes)) - target_delta)
+        if best_gap is None or gap <= best_gap + 1e-12:
+            best, best_gap = strike, gap
+    return best

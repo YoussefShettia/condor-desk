@@ -143,3 +143,84 @@ footer {
   font-size: 0.8rem;
   text-align: center;
 }
+
+/* ---- implemented pages ---- */
+.status { margin: 0 0 1rem; }
+.error-banner { border-radius: var(--radius); background: var(--down); color: #ffffff; }
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.kpi {
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.75rem 1rem;
+}
+.kpi-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.kpi-value { font-size: 1.35rem; font-weight: 700; }
+.kpi-sub { font-size: 0.78rem; color: var(--muted); }
+
+.table-wrap { overflow-x: auto; }
+
+.tag {
+  display: inline-block;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border: 1px solid var(--line);
+}
+.tag-close { color: var(--accent); }
+.tag-skip { color: var(--muted); }
+.tag-changed { color: var(--warn-text); background: var(--warn-bg); border-color: transparent; margin-left: 0.35rem; }
+
+.warning, .success {
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  font-size: 0.9rem;
+}
+.warning { background: var(--warn-bg); color: var(--warn-text); }
+.success { background: var(--panel); border: 1px solid var(--up); color: var(--up); }
+
+.verdict { font-size: 1.1rem; font-weight: 700; margin: 0 0 0.25rem; }
+.reason { font-weight: 600; margin: 0 0 0.25rem; }
+.result.trade { border-left: 4px solid var(--up); }
+.result.skip { border-left: 4px solid var(--down); }
+
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.5rem 1rem; margin: 1rem 0 0; }
+.facts dt { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.facts dd { margin: 0; font-weight: 600; }
+.facts dd.hint { font-weight: 400; margin-top: 0.1rem; }
+
+/* SVG charts from webapp/charts.py (classes only: the CSP forbids inline styles) */
+svg.chart { width: 100%; height: auto; display: block; }
+svg.chart .grid { stroke: var(--line); stroke-width: 1; }
+svg.chart .zero { stroke: var(--muted); stroke-width: 1.5; }
+svg.chart .series { fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linejoin: round; }
+svg.chart .marker { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; }
+svg.chart .spot { stroke: var(--text); stroke-width: 1.5; }
+svg.chart .axis { fill: var(--muted); font-size: 11px; font-family: inherit; }
+svg.chart .bar.up { fill: var(--up); }
+svg.chart .bar.down { fill: var(--down); }
+
+fieldset.card { border: 1px solid var(--line); }
+fieldset legend { font-weight: 700; padding: 0 0.35rem; }
+.field { margin-bottom: 0.9rem; }
+.field label { margin-bottom: 0; color: var(--text); font-weight: 600; }
+.field .hint { margin-top: 0.2rem; }
+.has-error input { border-color: var(--down); }
+.field-error { color: var(--down); font-size: 0.85rem; font-weight: 600; margin: 0.2rem 0 0; }
+button.secondary { background: transparent; color: var(--accent); }
+form.reset { margin-top: 0.75rem; }
+
+@media (min-width: 761px) {
+  .settings { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; align-items: start; }
+  .settings > button { grid-column: 1 / -1; justify-self: start; }
+  .settings > input[type="hidden"] { display: none; }
+}

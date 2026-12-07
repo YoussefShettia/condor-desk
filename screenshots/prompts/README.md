@@ -14,7 +14,9 @@ conversation window, then drag over the message.
 | `07-review-findings.png` | The reviewer's findings | 6.4 |
 | `08-review-triage.png` | Reproducing each finding, accepting some and rejecting others | 6.4 |
 | `09-settings-end-to-end.png` | Settings saved from the browser and read back by the bot's `config.py` | `docs/05-testing.md` M8 |
-| `10+` | Any follow-up prompts you send | P3+ |
+| `10-check-against-rubric.png` | Asking Claude whether the scaffold covered everything, with the assignment PDF, and its gap list | P3 |
+| `11-complete-the-rest.png` | Asking Claude to complete everything missing, and its summary of what it built and verified | P3 |
+| `12+` | Any later prompts (the independent review, fixes from it) | P4+ |
 
 Add screenshots from any other AI tool you used (ChatGPT, Copilot, …) here too, prefixed with the tool name.
 

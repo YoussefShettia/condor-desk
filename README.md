@@ -5,8 +5,9 @@ Built with AI as the main engineering collaborator, for the *AI-Assisted Softwar
 
 ![The Condor Desk dashboard in demo mode](screenshots/app/01-dashboard.png)
 
-*Dashboard in demo mode. This capture shows the scaffold: the layout, banner and navigation are real, the
-KPIs and equity curve are still placeholders. More pages in [`screenshots/app/`](screenshots/app/).*
+*Dashboard in demo mode: 120 simulated trading days generated with the bot's own rules. Every page is in
+[`screenshots/app/`](screenshots/app/); the scaffold it grew from is in
+[`screenshots/intermediate/`](screenshots/intermediate/).*
 
 ## Quick start
 
@@ -22,8 +23,9 @@ No API keys are needed: the app is designed to start in **demo mode** with simul
 Alpaca *paper* account (read-only), put `ALPACA_API_KEY`, `ALPACA_SECRET_KEY` and `ALPACA_PAPER=true` in
 `.env` and run `CONDOR_DESK_MODE=live .venv/Scripts/python run_web.py`.
 
-> **Status:** this repository is currently the **file structure and specification set**. Documents are written;
-> the code modules and tests are scaffolds with their responsibilities and TODO markers in place.
+> **Status:** all five pages work in demo mode; **491 automated tests pass** (93% coverage, 14/14 deliberate bugs
+> caught by mutation testing). `bot.py` is intentionally a documented stub here: the live bot is production code
+> kept out of this UI project (see its docstring and `CLAUDE.md` rule 2).
 
 ---
 
@@ -77,16 +79,14 @@ JavaScript, no CDN, no build step.
 
 ## 3. AI models and tools used
 
-<!-- TODO: confirm this table matches the tools you actually used, and add/remove rows. -->
-
 | Tool / model | Role in this project | Why this tool for this job |
 |---|---|---|
 | **Claude Code** (desktop app) running **Claude Opus** | Lead engineer: read the assignment and the existing bot, drafted the plan, requirements, architecture and UI design, wrote the code in iterations, wrote the tests, drove the browser for manual checks, drafted the docs | Long, multi-file work that must hold the whole codebase and spec in mind; it can run tests and the server, so it verifies instead of guessing |
-| **Claude Sonnet** (sub-agent launched from Claude Code) | Independent code reviewer: given the specs and `bot.py`, none of the author model's reasoning, asked to find where the planner and simulator diverge from the real bot, plus maths and security defects | A second model with no stake in the code; cheaper and faster for a read-only audit |
-| **Claude's built-in browser** | Manual UI testing: clicking through pages, submitting the settings form, measuring layout at 375 px | Checks what a user actually sees |
+| **Claude Opus 5.5** in the Claude app (cloud workspace + access to the project folder on my PC) | Audited the scaffold against the assignment PDF and listed the gaps; then implemented every module, route and template, wrote and ran the 491 tests, coverage and mutation testing, took the app screenshots, and rewrote the implementation log from measured results | It could read the rubric and the real folder and run everything itself, so its report was "measured", not "should work" |
+| **Headless Chrome (Playwright)** | Screenshots of every page, the settings form submitted through the real UI, viewport width measured at 375 px | Checks what a user actually sees, with a number instead of an impression |
+| **Claude Sonnet** (or another model) as independent reviewer | Given the specs and code, none of the author model's reasoning, asked to find where the planner and simulator diverge from the bot, plus maths and security defects (prompt P2) | A second model with no stake in the code; cheaper and faster for a read-only audit |
 | **`CLAUDE.md`** | Standing instructions loaded into every AI session: hard safety rules, conventions, workflow | Context engineering: rules written once instead of repeated in every prompt |
 | *Earlier Claude sessions* | Designed the original condor strategy and wrote `bot.py`, `config.py`, `STRATEGY.md` | Pre-existing work this project builds on |
-| *TODO: other tools* | e.g. ChatGPT for brainstorming, Copilot in the IDE | Add their role and put prompt screenshots in `screenshots/prompts/` |
 
 The full prompt record, including the exact prompt given to the reviewer model, is in
 [`docs/06-ai-workflow.md`](docs/06-ai-workflow.md).
@@ -94,18 +94,27 @@ The full prompt record, including the exact prompt given to the reviewer model, 
 ## 4. AI engineering analysis
 
 ### What the AI did particularly well
-- Turning a vague request into a spec: a plan with a scope boundary, risks, and a traceability table linking
-  every user story to the tests that cover it.
-- Reading existing code faithfully: the planner is specified to reproduce the bot's credit ladder and sizing
-  formula exactly, including the detail that the bot sizes from the *worst* credit it would accept.
-- Self-checking: smoke tests before the UI, mutation testing, coverage, browser checks.
+- **Spec first, then code that matched it.** The specs predicted the default trade (588/593P 607/612C,
+  10 contracts, 4.6% of equity at risk) before any code existed; the implemented planner produced exactly that.
+- **Finding a real deployment bug.** The scaffold's settings path was relative to the current directory, so the bot
+  on the VM (started from another directory) would have silently ignored every saved setting. Fixed and verified by
+  importing `config` from `/tmp` after saving from the browser.
+- **Turning a claim into a measurement.** The log said "reproduce this before writing it down". The simulator now
+  shows losses overshoot the stop (average loss 2.15× the average win at 1-minute checks, 2.4× at 5-minute), so the
+  strategy needs a 68.2% win rate, not the 66.7% in `STRATEGY.md`. Both numbers are now on the dashboard.
+- **Self-checking:** independent oracles in tests (put-call parity, a textbook price), mutation testing, coverage,
+  and real screenshots with a measured mobile viewport.
 
 ### Where the AI struggled or failed
-- Tests that pass too easily: a first suite can be green and still miss deliberate bugs.
-- Plausible but wrong code that only a line-by-line comparison with `bot.py` exposes.
-- Overstated evidence in review notes; every claim has to be reproduced before acting on it.
+- **Wrong arithmetic in its own spec:** a "hand-checked" sizing example said 10 contracts; the right answer is 11.
+- **Contradicting itself:** the settings help text described `TAKE_PROFIT` the opposite way from `config.py`.
+- **Describing results before they existed:** the scaffold's implementation log stated smoke-test numbers for code
+  that was still `NotImplementedError`. Caught by an audit (0 tests ran), rewritten from measured results.
+- **A test suite that looked stronger than it was:** green, yet it missed a deliberately removed min-credit rule
+  until mutation testing exposed it (mutation 14 in [`docs/05-testing.md`](docs/05-testing.md)).
+- **A test built on a wrong assumption** (low volatility → low credit) and a numerically negative option price.
 
-<!-- TODO: after implementation, replace the two lists above with specific incidents and links to files/commits. -->
+Full list with evidence: [`docs/06-ai-workflow.md`](docs/06-ai-workflow.md) §6.5.
 
 ### Trade-offs and challenges
 - **Model vs. backtest:** a historical 0DTE backtest needs paid data. The Black-Scholes model has no volatility
@@ -120,20 +129,53 @@ The full prompt record, including the exact prompt given to the reviewer model, 
 | Giving the AI the specs and `CLAUDE.md` *before* asking for code | Asking for tests with no stated oracle: the first tests reused the code's own formulas |
 | Stating hard constraints as rules and enforcing them with a test | Trusting "all tests pass" without mutation testing |
 | Asking a *different* model to review with priorities, an evidence format and a word limit | Screenshots from headless tools without measuring |
-| Requiring the AI to report what it could *not* verify | |
+| Requiring the AI to report what it could *not* verify | Letting AI-written "expected values" in a spec stand without checking the arithmetic |
+| Asking for an audit against the rubric *before* asking for the work | |
 
 ## 5. Engineering reflection
 
-> **TODO: rewrite this section in your own words before submitting.** It is your reflection, not the AI's.
+### Without AI: how I'd build it, what I'd cut, and the timeline
 
-- **Without AI:** I would have built a smaller app, probably the dashboard and journal only, over a week or
-  more. The planner and simulator would have been out of reach in the time available.
-- **What AI made more effective:** going from idea to a full specification quickly; boilerplate (Flask routes,
-  templates, CSS); writing many tests; running the verify loop without doing each step by hand.
-- **What AI made harder:** it is easy to accept a lot of plausible code at once. The risky parts needed slower,
-  line-by-line checking, and the first tests were weaker than they looked.
-- **What I learned:** specs and rules files are the steering wheel. A second model as reviewer catches things the
-  first one rationalizes. "Tests pass" means little until you have seen the tests fail for the right reasons.
+- **How I'd build it:** I'd start with the bot as the core loop—basic data ingestion, core strategy logic, and a
+  simple dashboard or journal view—before building extra web pages or polish around it.
+- **What I'd cut first:**
+  - Extra web pages compared with a dashboard-only version—such as separate planner, simulator, journal, and
+    settings views—along with dark mode and intermediate UI capture scripts
+  - Heavy multi-file test suites and extensive documentation beyond a basic `README.md` and a few targeted checks
+- **Estimated timeline:** Roughly 3 to 6 weeks of focused solo work to get a reliable core bot and basic web view
+  running without AI assistance.
+
+### What AI made faster or better for me
+
+- **Web and UI scaffolding:** AI helped me stand up routes and templates across `webapp` without getting stuck on
+  repetitive boilerplate.
+- **Drafting tests and docs:** It sped up writing initial test cases and organizing design notes into structured
+  project docs so I wasn't starting every section from a blank page.
+- **Layout verification:** Taking screenshots let me visually check layout behavior—such as verifying that the mobile
+  view didn't scroll sideways—rather than guessing how pages rendered.
+
+### What AI made harder or riskier
+
+- **Looking done when it wasn't:** At one point I thought the project was close to finished, until an audit showed the
+  code had 34 stubs and 0 tests actually running.
+- **Spec and log drift:** AI introduced subtle mismatches that I had to catch—like a spec claiming a sizing example
+  gave 10 contracts when the real answer was 11, or a settings file path that would have caused the bot on the
+  server to silently ignore my saved settings.
+- **Tests that looked fine but missed bugs:** My first test suite passed even after a rule was deliberately removed,
+  until mutation testing caught the gap.
+- **Scope creep:** Because generating new pages and features felt cheap, it was easy to expand into extra web pages
+  before every underlying assumption was proven.
+
+### What I learned about engineering with AI
+
+- I learned to treat execution, audits, and mutation testing—not docs or passing-looking tests—as ground truth: I
+  can't trust a summary, log, or green test run until I verify the real behavior and edge cases myself.
+- I learned to lock down exact math, paths, and invariants early: Catching sizing mistakes, path mismatches, or
+  stubbed logic early saves huge rework later.
+- I learned to keep changes small and reviewable: Working in focused slices and checking real outputs (including
+  layout measurements and audit checks) makes it much easier to spot where AI guessed wrong.
+- I learned to keep ownership of judgment: AI is great leverage for drafting code, tests, and docs, but I stay
+  responsible for architecture choices, correctness, and deciding what is actually ready.
 
 ## 6. Supporting documentation and context files
 
@@ -149,7 +191,7 @@ The full prompt record, including the exact prompt given to the reviewer model, 
 | [`docs/05-testing.md`](docs/05-testing.md) | Test strategy, coverage targets, mutation testing, manual test script |
 | [`docs/06-ai-workflow.md`](docs/06-ai-workflow.md) | Prompt record, AI successes, mistakes, and rejected suggestions |
 | [`STRATEGY.md`](STRATEGY.md) | The trading strategy the bot follows |
-| [`screenshots/`](screenshots/) | `app/`: the finished application · `prompts/`: AI prompt screenshots |
+| [`screenshots/`](screenshots/) | `app/`: the finished application · `intermediate/`: the scaffold (iteration 0) · `prompts/`: AI prompt screenshots |
 
 ## Repository layout
 
@@ -158,7 +200,7 @@ bot.py, config.py, report.py   the trading bot (config.py reads strategy_setting
 strategy_settings.py           settings schema shared by bot and web app
 run_web.py                     starts Condor Desk on 127.0.0.1:5000
 webapp/                        Flask app: pricing, planner, simulator, analytics, charts, data_source, templates
-tests/                         pytest suite
+tests/                         pytest suite (491 tests; pytest.ini puts the repo root on the path)
 docs/                          SDLC documents
 deploy/                        Google Cloud deployment for the bot
 screenshots/                   app and prompt screenshots

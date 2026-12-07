@@ -1,31 +1,34 @@
 {# The journal table, shared by the dashboard (recent rows) and the journal page (filtered rows). #}
+<div class="table-wrap">
 <table class="data">
   <thead>
     <tr>
       <th scope="col">Time</th>
       <th scope="col">Action</th>
       <th scope="col">Reason</th>
-      <th scope="col">Contracts</th>
+      <th scope="col" class="num">Contracts</th>
       <th scope="col">Strikes</th>
-      <th scope="col">Price</th>
-      <th scope="col">SPY</th>
-      <th scope="col">P&amp;L</th>
+      <th scope="col" class="num">Price</th>
+      <th scope="col" class="num">SPY</th>
+      <th scope="col" class="num">P&amp;L</th>
     </tr>
   </thead>
   <tbody>
     {% for row in rows %}
+    {% set pnl = row.pnl | num %}
     <tr>
       <td>{{ row.time }}</td>
-      <td>{{ row.action }}</td>
+      <td><span class="tag tag-{{ row.action if row.action in ('open', 'close', 'skip') else 'other' }}">{{ row.action }}</span></td>
       <td>{{ row.reason }}</td>
       <td class="num">{{ row.contracts }}</td>
       <td>{{ row.strikes }}</td>
-      <td class="num">{{ row.price }}</td>
-      <td class="num">{{ row.spy }}</td>
-      <td class="num {% if row.pnl is not none and row.pnl is defined and row.pnl >= 0 %}up{% else %}down{% endif %}">
-        {{ row.pnl }}
+      <td class="num">{{ row.price if row.price is not none else '' }}</td>
+      <td class="num">{{ row.spy if row.spy is not none else '' }}</td>
+      <td class="num {% if pnl is not none %}{{ 'up' if pnl >= 0 else 'down' }}{% endif %}">
+        {% if pnl is not none %}{{ pnl | money(signed=True, cents=True) }}{% endif %}
       </td>
     </tr>
     {% endfor %}
   </tbody>
 </table>
+</div>

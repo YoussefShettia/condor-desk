@@ -3,18 +3,56 @@
 {% block content %}
 <h1>Dashboard</h1>
 
-<!-- TODO: replace the placeholder card below with the real KPI grid, the day-status line, the equity curve
-     (charts.line_chart) and the recent-trades table (_journal_table.html), once analytics.summary exists. -->
-<section class="card placeholder">
-  <h2>Not implemented yet</h2>
-  <p>This page will show, in this order:</p>
-  <ol>
-    <li>Mode (demo / live) and today's status: market open, in the entry window, holding or flat.</li>
-    <li>KPIs: equity, total P&amp;L, win rate against the break-even rate, max drawdown.</li>
-    <li>The equity curve, drawn server-side as SVG.</li>
-    <li>The last eight journal rows, with a link to the full journal.</li>
-  </ol>
-  <p class="muted">See <code>docs/03-ui-design.md</code> for the wireframe and <code>docs/02-requirements.md</code>
-     US-1 for the acceptance criteria.</p>
+{% if source_error %}
+<p class="banner error-banner" role="alert">Could not load account data: {{ source_error }}</p>
+{% else %}
+<p class="status">
+  <strong>{{ 'Demo' if mode == 'demo' else 'Live (paper, read-only)' }}</strong> &middot; {{ status }}
+  <span class="muted">({{ clock.now }} ET)</span>
+  {% if overrides %}<span class="muted">&middot; {{ overrides | length }} custom setting(s) saved</span>{% endif %}
+</p>
+
+{% if position %}
+<section class="card">
+  <h2>Open position</h2>
+  <p>{{ position.contracts }} &times;
+    {% for leg in position.legs %}{{ leg.strike | int }}{{ leg.kind }}{% if not loop.last %} / {% endif %}{% endfor %}
+    &middot; unrealized
+    <span class="{{ 'up' if position.unrealized_pl >= 0 else 'down' }}">{{ position.unrealized_pl | money(signed=True) }}</span></p>
 </section>
+{% endif %}
+
+<section class="kpis" aria-label="Headline numbers">
+  <div class="kpi"><span class="kpi-label">Equity</span><span class="kpi-value">{{ account.equity | money }}</span></div>
+  <div class="kpi"><span class="kpi-label">Total P&amp;L</span>
+    <span class="kpi-value {{ 'up' if summary.total_pnl >= 0 else 'down' }}">{{ summary.total_pnl | money(signed=True) }}</span></div>
+  <div class="kpi"><span class="kpi-label">Win rate</span>
+    <span class="kpi-value">{{ summary.win_rate | pct }}</span>
+    <span class="kpi-sub">needs {{ breakeven | pct }} on paper &middot; {{ summary.realized_breakeven | pct }} realized</span></div>
+  <div class="kpi"><span class="kpi-label">Max drawdown</span><span class="kpi-value down">{{ summary.max_drawdown | money }}</span></div>
+  <div class="kpi"><span class="kpi-label">Trades closed</span><span class="kpi-value">{{ summary.closed }}</span>
+    <span class="kpi-sub">{{ summary.wins }} won &middot; {{ summary.losses }} lost &middot; {{ summary.skipped_days }} days skipped</span></div>
+  <div class="kpi"><span class="kpi-label">Avg win / avg loss</span>
+    <span class="kpi-value"><span class="up">{{ summary.avg_win | money(signed=True) }}</span> / <span class="down">{{ summary.avg_loss | money }}</span></span>
+    <span class="kpi-sub">profit factor {{ '%.2f' | format(summary.profit_factor) if summary.profit_factor is not none else '&mdash;' | safe }}</span></div>
+</section>
+
+<section class="card">
+  <h2>Equity curve</h2>
+  {{ equity_svg }}
+  <p class="hint">Account equity after each closed trade. The win rate has to beat the realized break-even rate, not
+    just the on-paper one: real losses overshoot the stop.</p>
+</section>
+
+<section class="card">
+  <h2>Recent journal rows</h2>
+  {% if recent %}
+    {% set rows = recent %}
+    {% include "_journal_table.html" %}
+    <p class="hint"><a href="{{ url_for('journal') }}">View the full journal &rarr;</a></p>
+  {% else %}
+    <p>No trades in the journal yet.</p>
+  {% endif %}
+</section>
+{% endif %}
 {% endblock %}

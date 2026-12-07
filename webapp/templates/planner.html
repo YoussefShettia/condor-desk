@@ -6,25 +6,70 @@
 <div class="two-col">
   <section class="card">
     <h2>Market conditions</h2>
-    <!-- TODO: GET form; the strategy numbers come from Settings, not from this form (one source of truth). -->
     <form method="get" action="{{ url_for('planner') }}">
-      <label>SPY price <input type="number" name="spot" step="0.01" value="600.00"></label>
-      <label>Previous close <input type="number" name="prev_close" step="0.01" value="598.50"></label>
-      <label>Implied volatility % <input type="number" name="vol" step="0.1" value="15"></label>
-      <label>Minutes to close <input type="number" name="minutes" step="1" value="330"></label>
-      <label>Account equity $ <input type="number" name="equity" step="100" value="100000"></label>
+      <label>SPY price <input type="number" name="spot" step="0.01" min="1" value="{{ '%.2f' | format(inputs.spot) }}"></label>
+      <label>Previous close <input type="number" name="prev_close" step="0.01" min="1" value="{{ '%.2f' | format(inputs.prev_close) }}"></label>
+      <label>Implied volatility % <input type="number" name="vol" step="0.1" min="1" max="200" value="{{ '%g' | format(inputs.vol) }}"></label>
+      <label>Minutes to close <input type="number" name="minutes" step="1" min="1" max="390" value="{{ inputs.minutes | int }}"></label>
+      <label>Account equity $ <input type="number" name="equity" step="100" min="0" value="{{ inputs.equity | int }}"></label>
       <button type="submit">Plan trade</button>
     </form>
-    <p class="hint">Volatility and time left describe the market. Everything else comes from the Settings page and
-       is exactly what the bot would use.</p>
+    {% for e in errors %}<p class="warning" role="status">{{ e }}</p>{% endfor %}
+    <p class="hint">Volatility and time left describe the market. Everything else comes from the
+      <a href="{{ url_for('settings') }}">Settings</a> page and is exactly what the bot would use:
+      {{ '%g' | format(settings.SHORT_DELTA) }} delta, ${{ settings.WING_WIDTH }} wings, {{ '%g' | format(settings.RISK_PCT) }}% risk,
+      ${{ '%.2f' | format(settings.MIN_CREDIT) }} minimum credit.</p>
   </section>
 
-  <section class="card placeholder">
+  <section class="card result {{ 'trade' if plan.would_trade else 'skip' }}">
     <h2>Result</h2>
-    <p>Will show the verdict (trade or skip, with the reason), the four legs in order, the net credit, the max loss,
-       the contract count and risk as a % of equity, the breakevens, and the payoff chart.</p>
-    <p class="muted">Depends on <code>webapp/pricing.py</code>, <code>webapp/planner.py</code> and
-       <code>webapp/charts.py</code>. Acceptance criteria: US-4, US-5, US-6, FR-6 to FR-9.</p>
+    {% if plan.would_trade %}
+      <p class="verdict up">&#10004; The bot would open this condor.</p>
+    {% else %}
+      <p class="verdict down">&#10006; The bot would sit out.</p>
+      <p class="reason">{{ plan.skip_reason }}</p>
+      <p class="muted">The plan below is what it would have built, shown so you can see why.</p>
+    {% endif %}
+
+    <div class="table-wrap">
+    <table class="data legs">
+      <thead><tr><th scope="col">Leg</th><th scope="col" class="num">Strike</th><th scope="col" class="num">Delta</th><th scope="col" class="num">Price</th></tr></thead>
+      <tbody>
+      {% for leg in plan.legs %}
+        <tr><td>{{ leg.action | capitalize }} {{ 'put' if leg.kind == 'P' else 'call' }}</td>
+          <td class="num">{{ '%g' | format(leg.strike) }}</td>
+          <td class="num">{{ '%+.3f' | format(leg.delta) }}</td>
+          <td class="num">${{ '%.2f' | format(leg.price) }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+
+    <dl class="facts">
+      <div><dt>Net credit</dt><dd>${{ '%.2f' | format(plan.credit) }} per share</dd>
+        <dd class="hint">What the bot is paid up front. It tries this, then down to ${{ '%.2f' | format(plan.worst_credit) }}.</dd></div>
+      <div><dt>Max loss</dt><dd>{{ plan.max_loss_per_contract | money }} per contract</dd>
+        <dd class="hint">If SPY blows through a wing: (width &minus; credit) &times; 100.</dd></div>
+      <div><dt>Contracts</dt><dd>{{ plan.contracts }}</dd>
+        <dd class="hint">Sized from the worst credit it would accept, capped at {{ settings.MAX_CONTRACTS }}.</dd></div>
+      <div><dt>Risk</dt><dd>{{ plan.risk_dollars | money }} ({{ plan.risk_pct | pct(ratio=False) }} of equity)</dd>
+        <dd class="hint">Worst case for the whole position; limit {{ '%g' | format(settings.RISK_PCT) }}%.</dd></div>
+      <div><dt>Breakevens at expiry</dt><dd>{{ '%.2f' | format(plan.breakevens[0]) }} / {{ '%.2f' | format(plan.breakevens[1]) }}</dd>
+        <dd class="hint">Between these SPY prices the trade makes money at expiry.</dd></div>
+      <div><dt>Chance SPY ends inside</dt><dd>{{ plan.prob_inside | pct }}</dd>
+        <dd class="hint">Model probability of finishing between the short strikes.</dd></div>
+      <div><dt>Break-even win rate</dt><dd>{{ plan.breakeven_win_rate | pct }}</dd>
+        <dd class="hint">With these exits, the share of trades that must win just to break even.</dd></div>
+      <div><dt>Move today</dt><dd>{{ '%+.2f' | format(plan.move_pct) }}%</dd>
+        <dd class="hint">From yesterday's close; the bot sits out beyond {{ settings.MAX_MOVE_PCT }}%.</dd></div>
+    </dl>
   </section>
 </div>
+
+<section class="card">
+  <h2>Payoff at expiry (one contract)</h2>
+  {{ payoff_svg }}
+  <p class="hint">Dashed lines: breakevens. Solid marker: today's SPY price. The bot normally exits before expiry,
+    so this is the outer envelope of what can happen.</p>
+</section>
 {% endblock %}

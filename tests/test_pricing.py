@@ -1,6 +1,6 @@
 """Tests for webapp/pricing.py, written against independent oracles rather than the module's own formulas.
 
-SCAFFOLD: planned tests listed; unskip by deleting ``pytestmark`` once pricing.py is implemented.
+Planned while the module was a scaffold, implemented once pricing.py existed.
 
 Planned tests
 -------------
@@ -12,6 +12,87 @@ Planned tests
 * test_t_years                330 minutes == 330 / (390 * 252)
 """
 
+
+from math import isclose
+
 import pytest
 
-pytestmark = pytest.mark.skip(reason="scaffold: webapp/pricing.py is not implemented yet")
+from webapp import pricing
+
+GRID = [(s, k, v, m) for s in (580.0, 600.0, 620.0) for k in (570.0, 600.0, 630.0)
+        for v in (0.08, 0.15, 0.40) for m in (5, 60, 330, 390 * 5)]
+
+
+@pytest.mark.parametrize("spot,strike,vol,minutes", GRID)
+def test_put_call_parity(spot, strike, vol, minutes):
+    """C - P = S - K at a zero rate: an identity, not the module's own formula."""
+    c = pricing.price("C", spot, strike, vol, minutes)
+    p = pricing.price("P", spot, strike, vol, minutes)
+    assert isclose(c - p, spot - strike, abs_tol=1e-9)
+
+
+@pytest.mark.parametrize("spot,strike,vol,minutes", GRID)
+def test_delta_difference_is_one(spot, strike, vol, minutes):
+    dc = pricing.delta("C", spot, strike, vol, minutes)
+    dp = pricing.delta("P", spot, strike, vol, minutes)
+    assert isclose(dc - dp, 1.0, abs_tol=1e-12)
+
+
+@pytest.mark.parametrize("spot,strike,vol,minutes", GRID)
+def test_delta_bounds(spot, strike, vol, minutes):
+    assert 0 <= pricing.delta("C", spot, strike, vol, minutes) <= 1
+    assert -1 <= pricing.delta("P", spot, strike, vol, minutes) <= 0
+
+
+@pytest.mark.parametrize("spot,strike", [(600, 590), (600, 610), (600, 600)])
+def test_intrinsic_at_expiry(spot, strike):
+    assert pricing.price("C", spot, strike, 0.15, 0) == max(0, spot - strike)
+    assert pricing.price("P", spot, strike, 0.15, 0) == max(0, strike - spot)
+
+
+def test_at_the_money_call_is_about_half():
+    """Lognormal median: an at-the-money call delta is just above 0.5, the put just below -0.5 in size."""
+    assert 0.5 < pricing.delta("C", 600, 600, 0.15, 330) < 0.51
+
+
+def test_known_value():
+    """Hand-checked against a textbook Black-Scholes calculator: S=K=100, vol 20%, T=1 year, r=0 -> 7.9656."""
+    assert isclose(pricing.price("C", 100, 100, 0.20, 390 * 252), 7.9656, abs_tol=1e-3)
+
+
+def test_prices_never_negative():
+    for s, k, v, m in GRID:
+        assert pricing.price("C", s, k, v, m) >= 0
+        assert pricing.price("P", s, k, v, m) >= 0
+
+
+def test_strike_for_delta():
+    """The chosen strike is the closest of the $1 grid to the target, on the out-of-the-money side."""
+    for kind in "PC":
+        k = pricing.strike_for_delta(kind, 600, 0.10, 0.15, 330)
+        gap = abs(abs(pricing.delta(kind, 600, k, 0.15, 330)) - 0.10)
+        for other in range(570, 631):
+            if (kind == "P" and other <= 600) or (kind == "C" and other > 600):
+                assert gap <= abs(abs(pricing.delta(kind, 600, other, 0.15, 330)) - 0.10) + 1e-12
+        assert (k < 600) if kind == "P" else (k > 600)
+
+
+def test_strike_for_delta_known_case():
+    assert pricing.strike_for_delta("P", 600, 0.10, 0.15, 330) == 593
+    assert pricing.strike_for_delta("C", 600, 0.10, 0.15, 330) == 607
+
+
+def test_strike_ties_go_outward(monkeypatch):
+    """With every delta equal, the farthest strike in the band wins, so a tie never shrinks the condor."""
+    monkeypatch.setattr(pricing, "delta", lambda kind, s, k, v, m: 0.1 if kind == "C" else -0.1)
+    assert pricing.strike_for_delta("P", 600, 0.10, 0.15, 330) == 600 - 25
+    assert pricing.strike_for_delta("C", 600, 0.10, 0.15, 330) == 601 + 25
+
+
+def test_t_years():
+    assert pricing.t_years(330) == 330 / (390 * 252)
+
+
+def test_bad_kind_rejected():
+    with pytest.raises(ValueError):
+        pricing.price("X", 600, 600, 0.15, 330)

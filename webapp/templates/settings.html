@@ -6,19 +6,31 @@
 <p class="note">Saved rules apply the next time the bot starts. A running bot keeps the rules it started with.
   Nothing here can place a trade.</p>
 
-<!-- TODO: render one input per schema entry, grouped by SCHEMA[...][3] (Entry, Strikes, Risk, Exits), each with
-     its allowed range, its current value, its default, and its help text; show per-field errors from validate().
-     Every POST needs {{ csrf_token() }} in a hidden input. -->
-<section class="card placeholder">
-  <h2>Not implemented yet</h2>
-  <p>This page will render the eleven settings from <code>strategy_settings.SCHEMA</code>, validate them on save,
-     and offer a Reset button (its own POST with CSRF) that deletes the overrides file.</p>
-  <p class="muted">Acceptance criteria: US-8, US-9, US-11, FR-11, NFR-2.</p>
-</section>
-{% if fields %}
-<form method="post" action="{{ url_for('settings_save') }}">
+{% if message %}<p class="{{ 'warning' if failed else 'success' }}" role="status">{{ message }}</p>{% endif %}
+
+<form method="post" action="{{ url_for('settings_save') }}" class="settings" novalidate>
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-  {# TODO: fields #}
+  {% for group in groups %}
+  <fieldset class="card">
+    <legend>{{ group.name }}</legend>
+    {% for f in group.fields %}
+    <div class="field {% if f.error %}has-error{% endif %}">
+      <label for="f-{{ f.name }}">{{ f.label }}
+        {% if f.changed %}<span class="tag tag-changed">Changed</span>{% endif %}
+      </label>
+      <input id="f-{{ f.name }}" type="number" name="{{ f.name }}" value="{{ f.value }}" step="{{ f.step }}"
+             min="{{ f.low }}" max="{{ f.high }}" aria-describedby="h-{{ f.name }}">
+      <p class="hint" id="h-{{ f.name }}">{{ f.help }} Allowed {{ '%g' | format(f.low) }}&ndash;{{ '%g' | format(f.high) }} &middot; default {{ f.default }}.</p>
+      {% if f.error %}<p class="field-error" role="alert">{{ f.error }}</p>{% endif %}
+    </div>
+    {% endfor %}
+  </fieldset>
+  {% endfor %}
+  <button type="submit">Save settings</button>
 </form>
-{% endif %}
+
+<form method="post" action="{{ url_for('settings_reset') }}" class="reset">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <button type="submit" class="secondary">Reset to defaults</button>
+</form>
 {% endblock %}

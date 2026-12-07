@@ -1,2 +1,2 @@
-google-cloud-billing-budgets>=1.0
+google-cloud-compute>=1.14
 functions-framework>=3.5

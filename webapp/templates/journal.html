@@ -3,29 +3,27 @@
 {% block content %}
 <h1>Journal</h1>
 
-<!-- TODO: the filter bar is a GET form (action + start + end), so the filters stay in the URL and the CSV link
-     can reuse them. Invalid dates are ignored with a warning, never an error. -->
 <form class="filters" method="get" action="{{ url_for('journal') }}">
   <label>Action
     <select name="action">
-      <option value="">All</option>
-      <option value="open">open</option>
-      <option value="close">close</option>
-      <option value="skip">skip</option>
+      <option value="" {% if not filters.action %}selected{% endif %}>All</option>
+      {% for a in ('open', 'close', 'skip') %}
+      <option value="{{ a }}" {% if filters.action == a %}selected{% endif %}>{{ a }}</option>
+      {% endfor %}
     </select>
   </label>
-  <label>From <input type="date" name="start"></label>
-  <label>To <input type="date" name="end"></label>
+  <label>From <input type="date" name="start" value="{{ filters.start }}"></label>
+  <label>To <input type="date" name="end" value="{{ filters.end }}"></label>
   <button type="submit">Filter</button>
-  <a class="button secondary" href="{{ url_for('journal_csv') }}">Download CSV</a>
+  <a class="button secondary" href="{{ url_for('journal_csv', **filters) }}">Download CSV</a>
 </form>
 
+{% for w in warnings %}<p class="warning" role="status">{{ w }}</p>{% endfor %}
+
+<p class="muted">{{ rows | length }} row(s), newest first.</p>
 {% if rows %}
   {% include "_journal_table.html" %}
 {% else %}
-  <section class="card placeholder">
-    <h2>No rows yet</h2>
-    <p>This page will list journal rows newest first, with the columns from <code>bot.JOURNAL_FIELDS</code>.</p>
-  </section>
+  <section class="card"><p>No journal rows match these filters.</p></section>
 {% endif %}
 {% endblock %}

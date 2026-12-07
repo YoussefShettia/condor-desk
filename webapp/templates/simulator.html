@@ -10,22 +10,61 @@
   <section class="card">
     <h2>Run</h2>
     <form method="get" action="{{ url_for('simulator') }}">
-      <label>Trading days <input type="number" name="days" min="1" max="1000" value="250"></label>
-      <label>Seed <input type="number" name="seed" value="7"></label>
-      <label>Implied volatility % <input type="number" name="vol" step="0.1" value="15"></label>
-      <label>Realized / implied <input type="number" name="realized_ratio" step="0.05" value="1.0"></label>
-      <label>Starting equity $ <input type="number" name="start_equity" step="1000" value="100000"></label>
+      <label>Trading days <input type="number" name="days" min="1" max="1000" value="{{ inputs.days | int }}"></label>
+      <label>Seed <input type="number" name="seed" min="0" value="{{ inputs.seed | int }}"></label>
+      <label>Implied volatility % <input type="number" name="vol" step="0.1" min="1" max="100" value="{{ '%g' | format(inputs.vol) }}"></label>
+      <label>Realized / implied <input type="number" name="realized_ratio" step="0.05" min="0.1" max="3" value="{{ '%g' | format(inputs.realized_ratio) }}"></label>
+      <label>Starting equity $ <input type="number" name="start_equity" step="1000" min="1000" value="{{ inputs.start_equity | int }}"></label>
       <button type="submit">Run simulation</button>
     </form>
-    <p class="hint">Same seed, same numbers. Change the seed to separate luck from rules.</p>
+    {% for e in errors %}<p class="warning" role="status">{{ e }}</p>{% endfor %}
+    <p class="hint">Same seed, same numbers. Change the seed to separate luck from rules. A realized/implied ratio
+      below 1 means the market moves less than option prices assume, which is where a seller's edge comes from.
+      The strategy numbers come from Settings.</p>
   </section>
 
-  <section class="card placeholder">
+  <section class="card">
     <h2>Results</h2>
-    <p>Will show trades, skips, win rate against the realized break-even, return, max drawdown, the equity curve,
-       the P&amp;L histogram and the worst days.</p>
-    <p class="muted">Depends on <code>webapp/simulator.py</code> and <code>webapp/charts.py</code>. Acceptance
-       criteria: US-7, FR-10.</p>
+    {% if result %}
+      <dl class="facts">
+        <div><dt>Return</dt><dd class="{{ 'up' if result.total_pnl >= 0 else 'down' }}">{{ result.total_pnl | money(signed=True) }} ({{ '%+.1f' | format(result.return_pct) }}%)</dd></div>
+        <div><dt>Max drawdown</dt><dd class="down">{{ result.max_drawdown | money }} ({{ '%.1f' | format(result.max_drawdown_pct) }}%)</dd></div>
+        <div><dt>Days</dt><dd>{{ result.trades }} traded &middot; {{ result.skips }} skipped &middot; {{ result.no_entry }} no entry</dd></div>
+        <div><dt>Win rate</dt><dd>{{ result.win_rate | pct }}</dd>
+          <dd class="hint">Needs {{ result.breakeven_win_rate | pct }} on paper, {{ result.realized_breakeven | pct }} given the real average win and loss.</dd></div>
+        <div><dt>Average win / loss</dt><dd><span class="up">{{ result.avg_win | money(signed=True) }}</span> / <span class="down">{{ result.avg_loss | money }}</span></dd></div>
+        <div><dt>Exits</dt><dd>{{ result.exit_reasons['take profit'] }} take profit &middot; {{ result.exit_reasons['stop loss'] }} stop loss &middot; {{ result.exit_reasons['end of day'] }} end of day</dd></div>
+      </dl>
+    {% else %}
+      <p>Press <strong>Run simulation</strong> to apply the bot's rules to {{ inputs.days | int }} simulated days.</p>
+    {% endif %}
   </section>
 </div>
+
+{% if result %}
+<section class="card">
+  <h2>Equity curve (model)</h2>
+  {{ charts.equity }}
+</section>
+<section class="card">
+  <h2>P&amp;L per trade (model)</h2>
+  {{ charts.histogram }}
+  <p class="hint">Many small wins on the right, fewer but larger losses on the left: the shape of an iron condor.</p>
+</section>
+<section class="card">
+  <h2>Worst days (model)</h2>
+  <div class="table-wrap">
+  <table class="data">
+    <thead><tr><th scope="col">Day</th><th scope="col">Strikes</th><th scope="col" class="num">Contracts</th><th scope="col" class="num">Credit</th><th scope="col" class="num">Exit cost</th><th scope="col">Exit</th><th scope="col" class="num">P&amp;L</th></tr></thead>
+    <tbody>
+    {% for d in result.worst_days %}
+      <tr><td>{{ d.day + 1 }}</td><td>{{ d.strikes }}</td><td class="num">{{ d.contracts }}</td>
+        <td class="num">${{ '%.2f' | format(d.credit) }}</td><td class="num">${{ '%.2f' | format(d.exit_cost) }}</td>
+        <td>{{ d.reason }}</td><td class="num down">{{ d.pnl | money(signed=True) }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
 {% endblock %}
