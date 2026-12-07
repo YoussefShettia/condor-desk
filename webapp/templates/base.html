@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Condor Desk{% endblock %}</title>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <span class="brand">&#9670; Condor Desk</span>
+    <nav>
+      <a href="{{ url_for('dashboard') }}" {% if page == 'dashboard' %}aria-current="page"{% endif %}>Dashboard</a>
+      <a href="{{ url_for('journal') }}" {% if page == 'journal' %}aria-current="page"{% endif %}>Journal</a>
+      <a href="{{ url_for('planner') }}" {% if page == 'planner' %}aria-current="page"{% endif %}>Planner</a>
+      <a href="{{ url_for('simulator') }}" {% if page == 'simulator' %}aria-current="page"{% endif %}>Simulator</a>
+      <a href="{{ url_for('settings') }}" {% if page == 'settings' %}aria-current="page"{% endif %}>Settings</a>
+    </nav>
+  </header>
+
+  {% if mode == 'demo' %}
+  <p class="banner">DEMO MODE &mdash; simulated data, not real results.</p>
+  {% endif %}
+
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer>
+    <p>Not investment advice. The bot trades a paper account; the simulator is a model, not a prediction.</p>
+  </footer>
+</body>
+</html>

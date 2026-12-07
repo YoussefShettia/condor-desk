@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Simulator &middot; Condor Desk{% endblock %}
+{% block content %}
+<h1>Simulator</h1>
+
+<p class="banner model">MODEL OUTPUT &mdash; simulated days priced with Black-Scholes. This is not a backtest and
+  not a forecast.</p>
+
+<div class="two-col">
+  <section class="card">
+    <h2>Run</h2>
+    <form method="get" action="{{ url_for('simulator') }}">
+      <label>Trading days <input type="number" name="days" min="1" max="1000" value="250"></label>
+      <label>Seed <input type="number" name="seed" value="7"></label>
+      <label>Implied volatility % <input type="number" name="vol" step="0.1" value="15"></label>
+      <label>Realized / implied <input type="number" name="realized_ratio" step="0.05" value="1.0"></label>
+      <label>Starting equity $ <input type="number" name="start_equity" step="1000" value="100000"></label>
+      <button type="submit">Run simulation</button>
+    </form>
+    <p class="hint">Same seed, same numbers. Change the seed to separate luck from rules.</p>
+  </section>
+
+  <section class="card placeholder">
+    <h2>Results</h2>
+    <p>Will show trades, skips, win rate against the realized break-even, return, max drawdown, the equity curve,
+       the P&amp;L histogram and the worst days.</p>
+    <p class="muted">Depends on <code>webapp/simulator.py</code> and <code>webapp/charts.py</code>. Acceptance
+       criteria: US-7, FR-10.</p>
+  </section>
+</div>
+{% endblock %}

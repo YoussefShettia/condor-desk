@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Journal &middot; Condor Desk{% endblock %}
+{% block content %}
+<h1>Journal</h1>
+
+<!-- TODO: the filter bar is a GET form (action + start + end), so the filters stay in the URL and the CSV link
+     can reuse them. Invalid dates are ignored with a warning, never an error. -->
+<form class="filters" method="get" action="{{ url_for('journal') }}">
+  <label>Action
+    <select name="action">
+      <option value="">All</option>
+      <option value="open">open</option>
+      <option value="close">close</option>
+      <option value="skip">skip</option>
+    </select>
+  </label>
+  <label>From <input type="date" name="start"></label>
+  <label>To <input type="date" name="end"></label>
+  <button type="submit">Filter</button>
+  <a class="button secondary" href="{{ url_for('journal_csv') }}">Download CSV</a>
+</form>
+
+{% if rows %}
+  {% include "_journal_table.html" %}
+{% else %}
+  <section class="card placeholder">
+    <h2>No rows yet</h2>
+    <p>This page will list journal rows newest first, with the columns from <code>bot.JOURNAL_FIELDS</code>.</p>
+  </section>
+{% endif %}
+{% endblock %}

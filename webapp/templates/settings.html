@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Settings &middot; Condor Desk{% endblock %}
+{% block content %}
+<h1>Settings</h1>
+
+<p class="note">Saved rules apply the next time the bot starts. A running bot keeps the rules it started with.
+  Nothing here can place a trade.</p>
+
+<!-- TODO: render one input per schema entry, grouped by SCHEMA[...][3] (Entry, Strikes, Risk, Exits), each with
+     its allowed range, its current value, its default, and its help text; show per-field errors from validate().
+     Every POST needs {{ csrf_token() }} in a hidden input. -->
+<section class="card placeholder">
+  <h2>Not implemented yet</h2>
+  <p>This page will render the eleven settings from <code>strategy_settings.SCHEMA</code>, validate them on save,
+     and offer a Reset button (its own POST with CSRF) that deletes the overrides file.</p>
+  <p class="muted">Acceptance criteria: US-8, US-9, US-11, FR-11, NFR-2.</p>
+</section>
+{% if fields %}
+<form method="post" action="{{ url_for('settings_save') }}">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  {# TODO: fields #}
+</form>
+{% endif %}
+{% endblock %}

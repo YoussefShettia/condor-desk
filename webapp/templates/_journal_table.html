@@ -1,0 +1,31 @@
+{# The journal table, shared by the dashboard (recent rows) and the journal page (filtered rows). #}
+<table class="data">
+  <thead>
+    <tr>
+      <th scope="col">Time</th>
+      <th scope="col">Action</th>
+      <th scope="col">Reason</th>
+      <th scope="col">Contracts</th>
+      <th scope="col">Strikes</th>
+      <th scope="col">Price</th>
+      <th scope="col">SPY</th>
+      <th scope="col">P&amp;L</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      <td>{{ row.time }}</td>
+      <td>{{ row.action }}</td>
+      <td>{{ row.reason }}</td>
+      <td class="num">{{ row.contracts }}</td>
+      <td>{{ row.strikes }}</td>
+      <td class="num">{{ row.price }}</td>
+      <td class="num">{{ row.spy }}</td>
+      <td class="num {% if row.pnl is not none and row.pnl is defined and row.pnl >= 0 %}up{% else %}down{% endif %}">
+        {{ row.pnl }}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>

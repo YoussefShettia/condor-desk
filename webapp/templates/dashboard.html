@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Dashboard &middot; Condor Desk{% endblock %}
+{% block content %}
+<h1>Dashboard</h1>
+
+<!-- TODO: replace the placeholder card below with the real KPI grid, the day-status line, the equity curve
+     (charts.line_chart) and the recent-trades table (_journal_table.html), once analytics.summary exists. -->
+<section class="card placeholder">
+  <h2>Not implemented yet</h2>
+  <p>This page will show, in this order:</p>
+  <ol>
+    <li>Mode (demo / live) and today's status: market open, in the entry window, holding or flat.</li>
+    <li>KPIs: equity, total P&amp;L, win rate against the break-even rate, max drawdown.</li>
+    <li>The equity curve, drawn server-side as SVG.</li>
+    <li>The last eight journal rows, with a link to the full journal.</li>
+  </ol>
+  <p class="muted">See <code>docs/03-ui-design.md</code> for the wireframe and <code>docs/02-requirements.md</code>
+     US-1 for the acceptance criteria.</p>
+</section>
+{% endblock %}

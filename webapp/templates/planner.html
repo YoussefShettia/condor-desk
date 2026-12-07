@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Planner &middot; Condor Desk{% endblock %}
+{% block content %}
+<h1>Planner</h1>
+
+<div class="two-col">
+  <section class="card">
+    <h2>Market conditions</h2>
+    <!-- TODO: GET form; the strategy numbers come from Settings, not from this form (one source of truth). -->
+    <form method="get" action="{{ url_for('planner') }}">
+      <label>SPY price <input type="number" name="spot" step="0.01" value="600.00"></label>
+      <label>Previous close <input type="number" name="prev_close" step="0.01" value="598.50"></label>
+      <label>Implied volatility % <input type="number" name="vol" step="0.1" value="15"></label>
+      <label>Minutes to close <input type="number" name="minutes" step="1" value="330"></label>
+      <label>Account equity $ <input type="number" name="equity" step="100" value="100000"></label>
+      <button type="submit">Plan trade</button>
+    </form>
+    <p class="hint">Volatility and time left describe the market. Everything else comes from the Settings page and
+       is exactly what the bot would use.</p>
+  </section>
+
+  <section class="card placeholder">
+    <h2>Result</h2>
+    <p>Will show the verdict (trade or skip, with the reason), the four legs in order, the net credit, the max loss,
+       the contract count and risk as a % of equity, the breakevens, and the payoff chart.</p>
+    <p class="muted">Depends on <code>webapp/pricing.py</code>, <code>webapp/planner.py</code> and
+       <code>webapp/charts.py</code>. Acceptance criteria: US-4, US-5, US-6, FR-6 to FR-9.</p>
+  </section>
+</div>
+{% endblock %}
