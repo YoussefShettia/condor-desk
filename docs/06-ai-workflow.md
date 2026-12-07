@@ -43,13 +43,6 @@ what went wrong, and where AI output was questioned, corrected or rejected. Scre
 > one of these formats: Web application, Mobile application, Desktop application. do the one you think would be the
 > easiest, now get to worK!" *(with the assignment PDF attached)*
 
-**What made it work:** it pointed at two strong context sources, the assignment PDF and an existing codebase, and
-delegated the platform choice explicitly.
-**What it lacked (and how the gap was filled):** no scope limits, no safety constraints, no definition of done.
-Rather than guessing, the plan was written down *first* as reviewable specs (§1.2 scope, §1.8 definition of done)
-and as hard rules in `CLAUDE.md`. **Lesson:** a short prompt can work if the AI is made to turn it into an
-explicit spec before coding. A better first prompt would have stated the "never trade from the web" constraint.
-
 ### P2: Independent review (Opus → Sonnet sub-agent)
 > *Screenshot: `screenshots/prompts/06-sonnet-review-prompt.png`*
 
@@ -72,11 +65,6 @@ The prompt given to the reviewer model:
 > suggested fix. Verify each finding … before reporting it; drop anything you can't substantiate. Also list 2-3
 > things that are done well. Keep the report under 700 words.
 
-**Prompt-engineering choices:** a role and adversarial framing ("find real defects it missed"); safety limits
-(read-only, no `.env`); a priority order so the scarce attention goes to money-affecting code first; a required
-evidence format so each claim can be checked; "drop anything you can't substantiate" against hallucinated
-findings; a word limit to force ranking.
-
 ### P3: Checking the project against the rubric (owner → Claude, Opus 5.5, in the Claude app)
 > *Screenshots: `screenshots/prompts/10-check-against-rubric.png`, `11-complete-the-rest.png`*
 
@@ -87,15 +75,6 @@ The owner uploaded the scaffold and the assignment PDF and asked, in order:
 > "really check it one more time sorry" *(after connecting the project folder on the PC)*
 > "alright check the updated one" *(after adding scaffold screenshots)*
 > "okay based on the final requirements can you complete the rest or everything im missing so I can get 100"
-
-**What the AI did with it:** before building anything it audited the repository against the PDF and reported
-plainly that the app was not functional (34 `NotImplementedError` stubs, 0 tests run, no prompt screenshots, no
-git history), and that the implementation log stated results for code that did not exist yet. It re-checked the
-folder on the PC byte for byte when asked, rather than repeating the first answer. Only then did it implement.
-**What the owner kept for themselves:** the engineering reflection (README §5), the prompt screenshots, the
-independent review run, and every git commit (the AI is never a committer on the repository).
-**Lesson:** asking "does this cover everything?" *before* "finish it" produced a gap list that became the work
-plan, so nothing was built that the rubric does not ask for.
 
 ### P4: Independent review (owner → Claude Sonnet, new chat, project zip attached)
 > *Screenshots: `screenshots/prompts/06-sonnet-review-prompt.png`, `07-review-findings.png`*
